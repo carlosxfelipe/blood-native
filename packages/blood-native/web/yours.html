@@ -1,0 +1,47 @@
+<style>
+#yours { position: fixed; z-index: 20; bottom: 18px; left: 50%; translate: -50% 0; padding: 12px 20px; border: 0; border-radius: 24px; background: #1b1718; color: #fff; font: 600 16px system-ui, sans-serif; box-shadow: 0 8px 24px rgba(0, 0, 0, .3); cursor: pointer; transition: opacity .3s, translate .3s; }
+#yours.away { opacity: 0; translate: -50% 80px; visibility: hidden; transition: opacity .3s, translate .3s, visibility 0s .3s; }
+#copy { width: min(460px, calc(100vw - 32px)); max-height: min(640px, calc(100dvh - 48px)); padding: 24px; border: 0; border-radius: 26px; background: light-dark(#fff, #242021); color: light-dark(#1b1718, #fff); font: 16px/1.45 system-ui, sans-serif; }
+#copy::backdrop { background: rgba(20, 10, 12, .5); }
+#copy h2 { margin: 0 0 6px; font-size: 22px; }
+#copy p { margin: 0 0 14px; }
+#copy pre { margin: 0 0 12px; padding: 14px; border-radius: 14px; background: light-dark(#f3f0f0, #141011); font: 13px/1.5 ui-monospace, Menlo, monospace; overflow: auto; }
+#copy code { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; }
+#copy span { display: inline-block; max-width: 100%; }
+#copy #code { max-height: 220px; }
+#copy div { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+#copy button { height: 46px; padding: 0 6px; border: 0; white-space: nowrap; border-radius: 23px; font: 600 15px system-ui, sans-serif; background: light-dark(#efebec, #383234); color: inherit; cursor: pointer; }
+#copy #take { background: #c4122f; color: #fff; }
+@media (width > 500px) { #yours { bottom: auto; top: 50%; left: calc(50% + 250px); translate: 0 -50%; } }
+@media (500px < width <= 860px) { #yours { top: 18px; left: auto; right: 18px; translate: none; } }
+</style>
+<button id="yours">Make it yours</button>
+<dialog id="copy" aria-labelledby="copy-title">
+<h2 id="copy-title">Make it yours</h2>
+<p>This app is written in Blood. On a computer, this makes a copy that you can change:</p>
+<pre><code id="command"></code></pre>
+<pre id="code" tabindex="0"></pre>
+<div><button id="done">Close</button><button id="take">Copy command</button></div>
+</dialog>
+<script type="module">
+const at = (id) => document.getElementById(id)
+const yours = at('yours')
+const narrow = matchMedia('(max-width: 500px)')
+const command = `npx blood-native new my-${yours.dataset.name} --from ${new URL('.', location.href)}`
+for (const word of command.split(' ')) {
+  const part = document.createElement('span')
+  part.textContent = word
+  at('command').append(part, ' ')
+}
+at('app').addEventListener('pointerdown', () => { if (narrow.matches) yours.classList.add('away') })
+yours.onclick = async () => {
+  at('copy').showModal()
+  const { files } = await (await fetch('source.json')).json()
+  at('code').textContent = new TextDecoder().decode(Uint8Array.from(atob(files['src/main.blood'] ?? ''), (c) => c.charCodeAt(0)))
+}
+at('done').onclick = () => at('copy').close()
+at('take').onclick = async ({ target }) => {
+  await navigator.clipboard.writeText(command)
+  target.textContent = 'Copied'
+}
+</script>

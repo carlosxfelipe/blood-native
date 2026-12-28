@@ -17,6 +17,7 @@
     "tools",
     "bin",
     "web/page.html",
+    "web/yours.html",
     "web/runtime.js",
     "template",
     "entry.js",
