@@ -665,6 +665,52 @@ test "a new person is sent" {
 }
 ```
 
+`v.fetch` waits for the whole answer. `v.stream` takes the same request and sends a message for each part that comes, so an answer from a language model can be read while it is written:
+
+```blood
+@derive(std.Json)
+struct Chat { open: bool = false, answer: str = "", failed: bool = false }
+
+enum ChatMsg { Open, Close, Part(native.Piece) }
+
+priv fn draw_chat(s: Chat, mut v: native.View<ChatMsg>) {
+    if !s.open {
+        v.button("open", "Ask", .Open, native.Style {})
+        return
+    }
+    v.stream("answer", native.Request { url: "https://example.com/chat", method: "POST", body: "{}" }) { move p => .Part(move p) }
+    v.text("answer", s.answer, native.Style {})
+    v.button("close", "Close", .Close, native.Style {})
+}
+
+priv fn on_chat(mut s: Chat, move msg: ChatMsg, mut cmds: native.Cmds<ChatMsg>) {
+    match move msg {
+        .Open => s = Chat { open: true }
+        .Close => s.open = false
+        .Part(p) => if p.done { s.failed = !p.ok } else { s.answer.push(p.text) }
+    }
+}
+
+test "an answer grows" {
+    let t = native.Test.open<Chat, ChatMsg>(Chat { open: true }, draw_chat, on_chat)
+    t.stream("Hel")
+    t.stream("lo")
+    assert t.text("answer") == "Hello"
+    t.end_stream(200, "")
+    assert !t.app.state.failed
+}
+```
+
+- `p.text` is the new part only, and never holds half a character. The last message has `p.done`, with `p.ok` and `p.status` like a reply. If it failed, its `p.text` says why, and what came before is still yours.
+- When you stop drawing it, the request is stopped and its answer sends nothing more. Coming back sends a new request, which starts from the beginning, so empty the answer when you open the screen.
+- The parts are cut where the network cuts them. A server that sends events (`data: ..`) can have one event in two parts.
+
+| Where | `v.stream` |
+| --- | --- |
+| Browser preview | Works |
+| iPhone and Android, with Expo | Not yet. It ends at once with status 404 |
+| [Plasma](STANDALONE-COVERAGE.md) | Not yet. It ends at once with status 404 |
+
 A link can open your app. `blood-native new` gives every app its own word for that, the `scheme` in `app.json`, so `people://person/1` belongs to the app with the scheme `people`. `v.on_link` sends one message for the link that started the app, and one for each link that comes while it is open. Draw it outside of the screens, because a link that comes while nothing listens is lost. A screen is open because you draw it, so the message only has to change the state:
 
 ```blood
