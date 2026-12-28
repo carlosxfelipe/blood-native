@@ -4,7 +4,7 @@ How to write an app with Blood Native. Every example on this page is compiled by
 
 You need only a little Blood to start: structs, enums, `match` and closures. `blood guide` prints the language guide.
 
-[The shape of an app](#the-shape-of-an-app) · [Layout](#layout-and-text) · [Style](#style) · [Presses](#presses) · [Fields](#fields-and-switches) · [Pictures](#pictures) · [Lists](#scrolling-and-lists) · [Screens](#screens) · [Tabs](#tabs) · [Outside world](#the-outside-world) · [Expo modules](#expo-modules) · [Native views](#native-views) · [Motion](#motion) · [Saving](#saving) · [Tests](#tests) · [Release](#release) · [Blood's version](#the-version-of-blood)
+[The shape of an app](#the-shape-of-an-app) · [Layout](#layout-and-text) · [Style](#style) · [Presses](#presses) · [Fields](#fields-and-switches) · [Pictures](#pictures) · [Lists](#scrolling-and-lists) · [Screens](#screens) · [Tabs](#tabs) · [Outside world](#the-outside-world) · [Expo modules](#expo-modules) · [Native views](#native-views) · [Motion](#motion) · [Saving](#saving) · [Tests](#tests) · [Share a link](#share-a-link) · [Release](#release) · [Blood's version](#the-version-of-blood)
 
 <!-- blood
 @derive(Eq, std.Json)
