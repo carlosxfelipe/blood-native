@@ -187,6 +187,7 @@ pub struct Test<S, Msg> {
     pub app: Runtime<S, Msg>
     draw: fn(S, mut View<Msg>) -> ()
     on: fn(mut S, move Msg, mut Cmds<Msg>) -> ()
+    custom_step: Option<fn(mut Runtime<S, Msg>, [u8]) -> ()> = .None
     screen: Mirror
     typed: u32 = 0
     fingers: Vec<u32> = []
@@ -214,7 +215,7 @@ pub fn Test.open_in<S: std.Storable, Msg: std.Clone + std.Storable>(
     draw: fn(S, mut View<Msg>) -> (),
     on: fn(mut S, move Msg, mut Cmds<Msg>) -> (),
 ) -> Test<S, Msg> {
-    Test.start_in(move state, env, draw, on, false)
+    Test.start_in(move state, env, draw, on, false, .None)
 }
 
 pub fn Test.inspect_in<S: std.Storable, Msg: std.Clone + std.Storable>(
@@ -223,17 +224,18 @@ pub fn Test.inspect_in<S: std.Storable, Msg: std.Clone + std.Storable>(
     draw: fn(S, mut View<Msg>) -> (),
     on: fn(mut S, move Msg, mut Cmds<Msg>) -> (),
 ) -> Test<S, Msg> {
-    Test.start_in(move state, env, draw, on, true)
+    Test.start_in(move state, env, draw, on, true, .None)
 }
 
-priv fn Test.start_in<S: std.Storable, Msg: std.Clone + std.Storable>(
+pub fn Test.start_in<S: std.Storable, Msg: std.Clone + std.Storable>(
     move state: S,
     env: Env,
     draw: fn(S, mut View<Msg>) -> (),
     on: fn(mut S, move Msg, mut Cmds<Msg>) -> (),
     inspecting: bool,
+    custom_step: Option<fn(mut Runtime<S, Msg>, [u8]) -> ()>,
 ) -> Test<S, Msg> {
-    let t = Test<S, Msg> { app: Runtime.new<S, Msg>(move state), draw, on, screen: Mirror {}, inspecting }
+    let t = Test<S, Msg> { app: Runtime.new<S, Msg>(move state), draw, on, screen: Mirror {}, inspecting, custom_step }
     let w = Wire {}
     w.word(EV_START)
     env.write(mut w)
@@ -303,7 +305,12 @@ priv fn Test.step_raw<S: std.Storable, Msg: std.Clone + std.Storable>(mut t: Tes
     for word in header { push_word(mut bytes, word) }
     for word in input.words { push_word(mut bytes, word) }
     t.app.tested = true
-    t.app.step(bytes.view_of(), t.draw, t.on)
+    if t.custom_step is .Some(custom) {
+        t.app.out.words.clear()
+        custom(mut t.app, bytes.view_of())
+    } else {
+        t.app.step(bytes.view_of(), t.draw, t.on)
+    }
     if t.app.lost.len() > 0 { t.lost = "A command wants '${t.app.lost}', and no view has this path" }
     t.screen.run(t.app.out.words)
 }
@@ -894,7 +901,7 @@ pub fn Test.sketch<S: std.Storable, Msg: std.Clone + std.Storable>(t: Test<S, Ms
 
 pub fn Test.travel<S: std.Storable, Msg: std.Clone + std.Storable>(mut t: Test<S, Msg>, move initial: S, r: Recorder) -> bool {
     if !r.valid_prefix() { return false }
-    let next = Test.open_in<S, Msg>(move initial, t.app.env, t.draw, t.on)
+    let next = Test.start_in<S, Msg>(move initial, t.app.env, t.draw, t.on, false, t.custom_step)
     for i in 0..r.cursor {
         if !next.play_recorded(r.steps[i]) { return false }
     }
@@ -960,7 +967,7 @@ pub fn Test.machine<S: std.Storable, Msg: std.Clone + std.Storable>(
     t: Test<S, Msg>, move initial: S, r: Recorder, label: fn(S) -> str,
 ) -> Option<ObservedMachine> {
     if !r.valid_prefix() { return .None }
-    let next = Test.open_in<S, Msg>(move initial, t.app.env, t.draw, t.on)
+    let next = Test.start_in<S, Msg>(move initial, t.app.env, t.draw, t.on, false, t.custom_step)
     let m = ObservedMachine {}
     let start = m.intern(label(next.app.state))
     for i in 0..r.cursor {

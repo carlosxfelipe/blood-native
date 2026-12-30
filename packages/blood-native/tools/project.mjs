@@ -72,6 +72,42 @@ export function openProject(root) {
   return { root, app, options, work: join(root, '.blood-native') }
 }
 
+// Keep declarations outside literals. An interpolation can itself contain
+// quoted strings, comments and nested blocks, so track its closing brace.
+function declarationSource(text) {
+  const stack = []
+  let result = '', start = 0
+  for (let i = 0; i < text.length; i++) {
+    const end = stack.at(-1)
+    if (end && end !== '}') {
+      if (text[i] === '\\') i++
+      else if (end !== "'" && text.startsWith('${', i)) {
+        stack.push('}')
+        i++
+      } else if (text.startsWith(end, i)) {
+        i += end.length - 1
+        stack.pop()
+        if (!stack.length) start = i + 1
+      }
+      continue
+    }
+    if (text.startsWith('//', i)) {
+      if (!end) result += text.slice(start, i)
+      const newline = text.indexOf('\n', i)
+      if (newline < 0) return result
+      i = newline
+      if (!end) start = i
+    } else if (text[i] === '"' || text[i] === "'") {
+      if (!end) result += text.slice(start, i) + ' '
+      const quote = text.startsWith('"""', i) ? '"""' : text[i]
+      stack.push(quote)
+      i += quote.length - 1
+    } else if (end && text[i] === '{') stack.push('}')
+    else if (end && text[i] === '}') stack.pop()
+  }
+  return stack.length ? result : result + text.slice(start)
+}
+
 export function syncProject(project) {
   const { root, app, work, options } = project
   mkdirSync(join(work, 'host'), { recursive: true })
@@ -87,18 +123,19 @@ export function syncProject(project) {
   )
   const sources = bloodFiles(app).filter((path) => !path.endsWith('_tests.blood')).map((path) => readFileSync(path, 'utf8'))
   const name = /name:\s*"([^"]+)"/.exec(readFileSync(join(app, 'package.blood'), 'utf8'))?.[1] ?? 'app'
-  const source = sources.filter(text => {
+  const source = sources.map(declarationSource).filter(text => {
     const namespace = /^[ \t]*namespace\s+([\w.]+)/m.exec(text)?.[1]
     return !namespace || namespace === name
   }).join('\n')
   const state = /((?:@[^\n]*\n\s*)*)pub struct State\b/.exec(source)?.[1] ?? ''
   const keeps = /\bJson\b/.test(state) || new RegExp(`impl\\s+std\\.Json\\s+for\\s+(${name}\\.)?State\\b`).test(source)
   const starts = /^[ \t]*(?:@\w+(?:\([^\r\n)]*\))?[ \t]+)*pub\s+fn\s+init\s*\(\s*\)/m.test(source)
+  const steps = new RegExp(String.raw`^[ \t]*(?:@\w+(?:\([^\r\n)]*\))?[ \t]+)*pub\s+fn\s+step\s*\(\s*mut\s+\w+\s*:\s*native\.Runtime\s*<\s*(?:${name}\.)?State\s*,\s*(?:${name}\.)?Msg\s*,?\s*>`, 'm').test(source)
   write(join(work, 'host/package.blood'), hostPackage(name, relative(join(work, 'host'), app).replaceAll(sep, '/')))
-  const hash = sourceHash(project, hostSource(name, keeps, starts, ''))
-  write(join(work, 'host/host.blood'), hostSource(name, keeps, starts, hash))
+  const hash = sourceHash(project, hostSource(name, keeps, starts, steps, ''))
+  write(join(work, 'host/host.blood'), hostSource(name, keeps, starts, steps, hash))
   write(join(work, '.gitignore'), '*\n')
-  return { name, keeps, starts, hash }
+  return { name, keeps, starts, steps, hash }
 }
 
 function hostPackage(name, path) {
@@ -113,7 +150,7 @@ function hostPackage(name, path) {
 `
 }
 
-function hostSource(name, keeps, starts, hash) {
+function hostSource(name, keeps, starts, steps, hash) {
   return `namespace bn_host
 
 struct Box {
@@ -157,7 +194,8 @@ pub fn step(lo: u32, hi: u32, input: [u8], mut out: [u8]) -> u32 {
     let h = join(lo, hi)
     let .Some(b) = std.hot.try_box_take<Box>(h) else { return 0 }
     defer { std.hot.box_put<Box>(h, move b) }
-    b.app.step(input, ${name}.draw, ${name}.on)
+    ${steps ? `b.app.out.words.clear()
+    ${name}.step(mut b.app, input)` : `b.app.step(input, ${name}.draw, ${name}.on)`}
     copy_words(b.app.out.words, mut out) | 1
 }
 

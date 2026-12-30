@@ -42,7 +42,7 @@ function assertion(pair) {
   return ['assert t.has(' + target(pair[0]) + ')', 'assert t.text(' + target(pair[0]) + ') == ' + literal(pair[1])]
 }
 
-export function regression(trace, name = 'app', starts = false, probe = false) {
+export function regression(trace, name = 'app', starts = false, probe = false, custom = false) {
   check(trace?.version === 1 && Object.keys(trace).every(k => ['version', 'steps', 'expect', 'require', 'platform', 'structure'].includes(k)), 'Unknown trace version or field')
   const { steps, platform = 'Ios' } = trace
   check(Array.isArray(steps) && steps.length <= 64, 'Expected up to 64 steps')
@@ -54,6 +54,7 @@ export function regression(trace, name = 'app', starts = false, probe = false) {
   const id = probe ? 'probe' : createHash('sha256').update(key).digest('hex').slice(0, 16)
   return [
     'namespace ' + name, '', 'test "recorded mobile regression ' + id + '" {',
+    custom ? '    let t = native.Test.start_in<State, Msg>(' + (starts ? 'init()' : 'State {}') + ', native.Env { platform: .' + platform + ' }, draw, on, ' + !!trace.structure + ', .Some(step))' :
     '    let t = native.Test.' + (trace.structure ? 'inspect_in' : 'open_in') + '<State, Msg>(' + (starts ? 'init()' : 'State {}') + ', native.Env { platform: .' + platform + ' }, draw, on)',
     ...[...steps.flatMap(action), ...(trace.require === undefined ? [] : assertion(trace.require)), ...final].map(x => '    ' + x),
     '}', '',
@@ -143,9 +144,9 @@ export function appTrap(obs) {
 
 export function replay(root, trace, minimize = false, search = undefined) {
   regression(trace)
-  return withTestProject(root, ({ project, folder, name, starts }) => {
+  return withTestProject(root, ({ project, folder, name, starts, steps }) => {
     const execute = (sample, probe = false) => {
-      const test = regression(sample, name, starts, probe)
+      const test = regression(sample, name, starts, probe, steps)
       writeFileSync(join(project.app, 'bn_replay_tests.blood'), test)
       const result = spawnSync(findBlood(), ['test', '--json', '-k', 'recorded mobile regression'], {
         cwd: folder, env: bloodEnvironment(project.options.blood), timeout: 30000, encoding: 'utf8', maxBuffer: 4194304,
@@ -176,7 +177,7 @@ export function replay(root, trace, minimize = false, search = undefined) {
     const reduced = reduction ? { ...sample, steps: reduction.steps } : sample
     const outcome = initial && !found && !reduction ? initial : execute(reduced)
     if (initial) check(outcome.status === initial.status && outcome.mismatch === initial.mismatch, 'Result changed on replay')
-    return { ...outcome, exploration: found?.exploration, trace: reduced, test: regression(reduced, name, starts), probes: reduction?.probes ?? 0, limited: reduction?.limited ?? false }
+    return { ...outcome, exploration: found?.exploration, trace: reduced, test: regression(reduced, name, starts, false, steps), probes: reduction?.probes ?? 0, limited: reduction?.limited ?? false }
   })
 }
 
@@ -193,8 +194,8 @@ export function withTestProject(root, run) {
       copyFileSync(path, dest)
     }
     const project = openProject(folder)
-    const { name, starts } = syncProject(project)
-    return run({ project, folder, name, starts })
+    const { name, starts, steps } = syncProject(project)
+    return run({ project, folder, name, starts, steps })
   } finally {
     rmSync(folder, { recursive: true, force: true })
   }
