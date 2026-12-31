@@ -18,7 +18,7 @@ function app(t: TestContext, fail = false, preload: string[] = []) {
   writeFileSync(join(bin, 'cli'), `
     const fs = require('node:fs')
     fs.appendFileSync('calls', process.argv.slice(2).join(' '))
-    if (fs.existsSync('screens/battery.blood')) fs.unlinkSync('screens/battery.blood')
+    if (process.argv[3] === 'expo-battery' && fs.existsSync('screens/battery.blood')) fs.unlinkSync('screens/battery.blood')
     if (process.env.FAIL_INSTALL) process.exit(1)
     const pkg = process.argv[3]
     fs.mkdirSync('node_modules/' + pkg, { recursive: true })
@@ -157,3 +157,35 @@ for (const [key, dependency, module, method, event, field] of [
     assert.equal(readFileSync(calls, 'utf8'), 'install ' + dependency)
   })
 }
+
+test('list and generate all typed Expo recipes together', async (t) => {
+  const { add, file } = app(t)
+  const cli = join(repository, 'packages/blood-native/bin/blood-native.mjs')
+  const list = spawnSync(process.execPath, [cli, 'add', '--list'], { encoding: 'utf8' })
+  assert.equal(list.status, 0, list.stderr)
+  const recipes = list.stdout.trim().split('\n').map(line => line.trim().split(/\s+/))
+  assert.equal(new Set(recipes.map(([key]) => key)).size, 18)
+  for (const [key, dependency] of recipes) {
+    const result = add(key)
+    assert.equal(result.status, 0, result.stderr)
+    const source = readFileSync(join(file, '..', key + '.blood'), 'utf8')
+    assert.ok(source.startsWith('namespace power\n'))
+    assert.ok(!source.includes('undefined'))
+    const spec = JSON.parse(readFileSync(join(repository, 'packages/blood-native/tools/recipes', key + '.json'), 'utf8'))
+    for (const entry of spec.bindings) {
+      assert.ok(source.includes('pub fn ' + entry.as + '<'))
+      assert.ok(source.includes('"' + spec.module + '", "' + (entry.method ?? entry.event) + '"'))
+    }
+    assert.ok(dependency.startsWith('expo-'))
+  }
+  const { cpSync } = await import('node:fs')
+  const dir = join(file, '../..')
+  cpSync(join(repository, 'blood/native'), join(dir, 'native'), { recursive: true })
+  writeFileSync(join(dir, 'screens/package.blood'), 'Package { name: "power", deps: [Dep { name: "native", source: .Path { path: "../native" } }] }')
+  writeFileSync(join(dir, 'workspace.blood'), 'Workspace { members: ["screens", "native"], toolchain: "0.0.28" }')
+  for (const [key] of recipes) {
+    assert.ok(existsSync(join(dir, 'screens', key + '.blood')), 'Missing binding for ' + key)
+  }
+  const check = spawnSync(process.env.BLOOD ?? 'blood', ['check', 'power'], { cwd: dir, encoding: 'utf8' })
+  assert.equal(check.status, 0, check.stderr || check.error?.message)
+})
