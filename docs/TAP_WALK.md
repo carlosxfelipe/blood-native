@@ -85,3 +85,15 @@ printf '%s\n' '{"version":1,"steps":[["tap","screen/buttons/more"]],"platform":"
 ```
 
 The command exits 1 and reports that the counter shows 1 instead of 0. Change the expected text to `"1"` and rerun it to check the passing case.
+
+## Check the screen after a tap and its undo
+
+From a checkout with npm dependencies and Google Chrome installed, run:
+
+```sh
+npm run shots -- --round-trip examples/counter .shots More Less
+```
+
+This builds the browser preview once. Chrome opens a fresh page at 320×568, 393×852 and 430×932 in light and dark mode. Each run saves the first screen and one PNG per tap. Use exact, unique text for each tap. The preview reads exported files locally and blocks external requests.
+
+With `--round-trip`, at least one frame must change and the final PNG must match the first one byte for byte. Use a deterministic screen without clocks or ongoing animations. Omit the flag to capture a flow that ends on a different screen. The images show the browser renderer. Check native controls on each target separately.
