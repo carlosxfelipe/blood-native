@@ -4,6 +4,7 @@ import type { Writer } from '../src/wire'
 import { loadSaved } from '../src/storage'
 import { BOX, composing } from './dom'
 import { pictureSources } from './pictures'
+import { stream } from './stream'
 
 const ANNOUNCED_MS = 10_000
 
@@ -134,6 +135,7 @@ export const services = new Modules({
     return Object.hasOwn(builtIn, key) ? builtIn[key] : undefined
   },
   find: (module) => (Object.hasOwn(events, module) ? events[module] : undefined),
+  events: (module, event) => (module === 'http' && event === 'stream' ? stream : undefined),
 })
 
 export function textSize(scale: number): void {
