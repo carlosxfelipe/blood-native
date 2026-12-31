@@ -1,4 +1,4 @@
-import { Output, type Writer } from './wire'
+import { decodeUtf8, encodeUtf8, Output, type Writer } from './wire'
 
 export interface Engine {
   readonly kind: 'native' | 'javascript' | 'wasm'
@@ -34,18 +34,6 @@ export interface NativeApp {
 
 const START = 64 * 1024
 
-function readAscii(bytes: Uint8Array, size: number): string {
-  let text = ''
-  for (let i = 0; i < size; i++) text += String.fromCharCode(bytes[i])
-  return text
-}
-
-function writeAscii(text: string): Uint8Array {
-  const bytes = new Uint8Array(text.length)
-  for (let i = 0; i < text.length; i++) bytes[i] = text.charCodeAt(i)
-  return bytes
-}
-
 export class NativeEngine implements Engine {
   readonly kind = 'native'
   private readonly lo: number
@@ -76,11 +64,11 @@ export class NativeEngine implements Engine {
       bytes = new Uint8Array(size)
       size = this.app.save(this.lo, this.hi, bytes)
     }
-    return size ? readAscii(bytes, size) : null
+    return size ? decodeUtf8(bytes, 0, size) : null
   }
 
   load(state: string): boolean {
-    return this.app.load(this.lo, this.hi, writeAscii(state)) !== 0
+    return this.app.load(this.lo, this.hi, new Uint8Array(encodeUtf8(state))) !== 0
   }
 
   close(): void {
@@ -164,11 +152,11 @@ export class CompiledEngine implements Engine {
       size = this.app.bn_save(this.lo, this.hi, this.output, this.outputSize)
     }
     if (!size) return null
-    return readAscii(new Uint8Array(this.app.memory.buffer, this.output, size), size)
+    return decodeUtf8(new Uint8Array(this.app.memory.buffer, this.output, size), 0, size)
   }
 
   load(state: string): boolean {
-    const bytes = writeAscii(state)
+    const bytes = new Uint8Array(encodeUtf8(state))
     this.put(bytes)
     return this.app.bn_load(this.lo, this.hi, this.input, bytes.length) !== 0
   }

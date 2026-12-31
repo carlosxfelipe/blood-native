@@ -199,7 +199,7 @@ export class Services extends Modules {
       name: 'this app',
       advice: (module) => Object.hasOwn(builtIn, module) ? '' : rebuild,
       builtIn: (module, method) => Object.hasOwn(builtIn, module) && Object.hasOwn(builtIn[module], method) ? builtIn[module][method] : undefined,
-      find: (module) => events[module] ?? requireOptionalNativeModule<any>(module),
+      find: (module) => (Object.hasOwn(events, module) ? events[module] : undefined) ?? requireOptionalNativeModule<any>(module),
     })
   }
 }

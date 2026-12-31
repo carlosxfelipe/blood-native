@@ -129,8 +129,11 @@ const events: Record<string, Module> = {
 
 export const services = new Modules({
   name: 'the browser preview',
-  builtIn: (module, method) => builtIn[`${module}.${method}`],
-  find: (module) => events[module],
+  builtIn: (module, method) => {
+    const key = `${module}.${method}`
+    return Object.hasOwn(builtIn, key) ? builtIn[key] : undefined
+  },
+  find: (module) => (Object.hasOwn(events, module) ? events[module] : undefined),
 })
 
 export function textSize(scale: number): void {
