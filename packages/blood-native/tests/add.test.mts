@@ -164,7 +164,7 @@ test('list and generate all typed Expo recipes together', async (t) => {
   const list = spawnSync(process.execPath, [cli, 'add', '--list'], { encoding: 'utf8' })
   assert.equal(list.status, 0, list.stderr)
   const recipes = list.stdout.trim().split('\n').map(line => line.trim().split(/\s+/))
-  assert.equal(new Set(recipes.map(([key]) => key)).size, 29)
+  assert.equal(new Set(recipes.map(([key]) => key)).size, 36)
   for (const [key, dependency] of recipes) {
     const result = add(key)
     assert.equal(result.status, 0, result.stderr)
@@ -231,6 +231,157 @@ test "invalid permission and failed action" {
     assert t.text("label") == "invalid"
     t.reply("ExpoSplashScreen", 500, "failed")
     assert t.text("label") == "failed"
+}
+`)
+  writeFileSync(join(dir, 'screens/reminder_tests.blood'), String.raw`namespace power
+
+struct ReminderState { phase: str = "ask" }
+
+@derive(Eq)
+enum ReminderMsg {
+    Access(RequestNotificationsPermissionResult)
+    Scheduled(ScheduleNotificationResult)
+    Cancelled(CancelScheduledNotificationResult)
+    Dismissed(DismissNotificationResult)
+}
+
+priv fn receive_reminder(mut s: ReminderState, move msg: ReminderMsg, mut _: native.Cmds<ReminderMsg>) {
+    s.phase = match move msg {
+        .Access(r) => if r is .Ok(info) && info.granted { "schedule" } else { "denied" }
+        .Scheduled(r) => if r is .Ok(id) && id == "tea" { "cancel" } else { "failed" }
+        .Cancelled(r) => if r is .Ok { "dismiss" } else { "failed" }
+        .Dismissed(r) => if r is .Ok { "done" } else { "failed" }
+    }
+}
+
+priv fn draw_reminder(s: ReminderState, mut v: native.View<ReminderMsg>) {
+    if s.phase == "ask" {
+        request_notifications_permission(mut v, "ask", NotificationOptions { allowSound: true }) { move r => .Access(move r) }
+    } else if s.phase == "schedule" {
+        let content = ReminderContent { title: "Tea", body: "Ready?" }
+        schedule_notification(mut v, "schedule", "tea", content, ReminderInterval { seconds: 120 }) { move r => .Scheduled(move r) }
+    } else if s.phase == "cancel" {
+        cancel_scheduled_notification(mut v, "cancel", "tea") { move r => .Cancelled(move r) }
+    } else if s.phase == "dismiss" {
+        dismiss_notification(mut v, "dismiss", "tea") { move r => .Dismissed(move r) }
+    }
+    v.text("phase", s.phase, native.Style {})
+}
+
+test "a denied reminder never schedules" {
+    let t = native.Test.open<ReminderState, ReminderMsg>(ReminderState {}, draw_reminder, receive_reminder)
+    t.reply("ExpoNotificationPermissionsModule", 200, "{\"status\":\"denied\",\"granted\":false,\"canAskAgain\":false}")
+    assert t.text("phase") == "denied"
+    assert t.called("ExpoNotificationScheduler", "scheduleNotificationAsync") == ""
+}
+
+test "schedule, cancel pending and dismiss delivered by identifier" {
+    for platform in [native.Platform.Ios, .Android] {
+        let t = native.Test.open_in<ReminderState, ReminderMsg>(ReminderState {}, native.Env { platform }, draw_reminder, receive_reminder)
+        assert t.called("ExpoNotificationPermissionsModule", "requestPermissionsAsync") == "[{\"allowAlert\":true,\"allowBadge\":false,\"allowSound\":true}]"
+        t.reply("ExpoNotificationPermissionsModule", 200, "{\"status\":\"granted\",\"granted\":true,\"canAskAgain\":true}")
+        assert t.called("ExpoNotificationScheduler", "scheduleNotificationAsync") == "[\"tea\",{\"title\":\"Tea\",\"body\":\"Ready?\"},{\"type\":\"timeInterval\",\"seconds\":120,\"repeats\":false}]"
+        t.reply("ExpoNotificationScheduler", 200, "tea")
+        assert t.called("ExpoNotificationScheduler", "cancelScheduledNotificationAsync") == "[\"tea\"]"
+        t.reply("ExpoNotificationScheduler", 200, "null")
+        assert t.called("ExpoNotificationPresenter", "dismissNotificationAsync") == "[\"tea\"]"
+        t.reply("ExpoNotificationPresenter", 200, "null")
+        assert t.text("phase") == "done"
+    }
+}
+`)
+  writeFileSync(join(dir, 'screens/walk_tests.blood'), String.raw`namespace power
+
+struct Walk { active: bool = true, steps: f64 = 0.0, orientation: i32 = 0 }
+
+@derive(Eq)
+enum WalkMsg { Stop, Steps(PedometerChangesResult), Motion(DeviceMotionChangesResult), Wake(ActivateKeepAwakeResult), Sleep(DeactivateKeepAwakeResult) }
+
+priv fn receive_walk(mut s: Walk, move msg: WalkMsg, mut _: native.Cmds<WalkMsg>) {
+    match move msg {
+        .Stop => s.active = false
+        .Steps(r) => { if r is .Ok(value) { s.steps = value.steps } }
+        .Motion(r) => { if r is .Ok(value) { s.orientation = value.orientation } }
+        .Wake(_) => {}
+        .Sleep(_) => {}
+    }
+}
+
+priv fn draw_walk(s: Walk, mut v: native.View<WalkMsg>) {
+    if s.active {
+        activate_keep_awake(mut v, "start", "walk") { move r => .Wake(move r) }
+        pedometer_changes(mut v, "steps") { move r => .Steps(move r) }
+        device_motion_changes(mut v, "motion") { move r => .Motion(move r) }
+    } else {
+        deactivate_keep_awake(mut v, "end", "walk") { move r => .Sleep(move r) }
+    }
+    v.button("stop", "Stop", .Stop, native.Style {})
+    let steps = s.steps.to_i32()
+    let orientation = s.orientation
+    v.text("readings", "$steps $orientation", native.Style {})
+}
+
+test "stop a walk, release its tag and unsubscribe both sensors" {
+    for platform in [native.Platform.Ios, .Android] {
+        let t = native.Test.open_in<Walk, WalkMsg>(Walk {}, native.Env { platform }, draw_walk, receive_walk)
+        assert t.called("ExpoKeepAwake", "activate") == "[\"walk\"]"
+        t.reply("ExpoKeepAwake", 200, "true")
+        t.emit("ExponentPedometer", "Exponent.pedometerUpdate", "{\"steps\":24}")
+        t.emit("ExponentDeviceMotion", "deviceMotionDidUpdate", "{\"orientation\":-90,\"interval\":0.2}")
+        assert t.text("readings") == "24 -90"
+        t.tap("stop")
+        assert t.called("ExpoKeepAwake", "deactivate") == "[\"walk\"]"
+        assert t.screen.subscriptions.len() == 0
+    }
+}
+`)
+  writeFileSync(join(dir, 'screens/haptics_tests.blood'), String.raw`namespace power
+
+struct Feedback { phase: str = "ready" }
+
+@derive(Eq)
+enum FeedbackMsg { Tap, Selected(HapticSelectionResult), Impact(HapticImpactResult), Notice(HapticNotificationResult) }
+
+priv fn receive_feedback(mut s: Feedback, move msg: FeedbackMsg, mut _: native.Cmds<FeedbackMsg>) {
+    s.phase = match move msg {
+        .Tap => "select"
+        .Selected(r) => if r is .Ok { "impact" } else { "ready" }
+        .Impact(r) => if r is .Ok { "notice" } else { "ready" }
+        .Notice(r) => if r is .Ok { "done" } else { "ready" }
+    }
+}
+
+priv fn draw_feedback(s: Feedback, mut v: native.View<FeedbackMsg>) {
+    if s.phase == "select" {
+        haptic_selection(mut v, "choose") { move r => .Selected(move r) }
+    } else if s.phase == "impact" {
+        haptic_impact(mut v, "impact", .rigid) { move r => .Impact(move r) }
+    } else if s.phase == "notice" {
+        haptic_notification(mut v, "notice", .warning) { move r => .Notice(move r) }
+    }
+    v.button("tap", "Try", .Tap, native.Style {})
+    v.text("phase", s.phase, native.Style {})
+}
+
+test "haptics start on a tap, recover from a missing module and encode native style names" {
+    assert std.json.encode(HapticNotice.error) == "\"error\""
+    assert std.json.encode(HapticImpact.soft) == "\"soft\""
+    for platform in [native.Platform.Ios, .Android] {
+        let t = native.Test.open_in<Feedback, FeedbackMsg>(Feedback {}, native.Env { platform }, draw_feedback, receive_feedback)
+        assert t.called("ExpoHaptics", "selectionAsync") == ""
+        t.tap("tap")
+        assert t.called("ExpoHaptics", "selectionAsync") == "[]"
+        t.reply("ExpoHaptics", 404, "unavailable")
+        assert t.text("phase") == "ready"
+        assert t.called("ExpoHaptics", "impactAsync") == ""
+        t.tap("tap")
+        t.reply("ExpoHaptics", 200, "null")
+        assert t.called("ExpoHaptics", "impactAsync") == "[\"rigid\"]"
+        t.reply("ExpoHaptics", 200, "null")
+        assert t.called("ExpoHaptics", "notificationAsync") == "[\"warning\"]"
+        t.reply("ExpoHaptics", 200, "null")
+        assert t.text("phase") == "done"
+    }
 }
 `)
   const check = spawnSync(process.env.BLOOD ?? 'blood', ['test', 'power'], { cwd: dir, encoding: 'utf8' })

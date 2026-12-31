@@ -79,18 +79,6 @@ def build_kits(app, out, platform):
     (out / 'disabled.txt').write_text(''.join(name + '\n' for name in disabled))
     if platform == 'ios':
         return
-    classes = {
-        'Camera': ['CameraView*', 'QR'],
-        'FilmView': ['Renderer$Film*', 'Renderer$Playback', 'Renderer$SystemPlayback*'],
-        'VectorView': ['Renderer$Vector*'],
-    }
-    prefix = 'dev.bloodnative.tour.'
-    omitted = [prefix + c for name in disabled for c in classes.get(name, [name+'*'])]
-    omitted.extend(prefix + name + '*' for key, name in radios.items() if key not in permissions)
-    keep = ['!' + name for name in omitted] + ['!' + prefix + 'MainActivity', prefix + '**']
-    rules = ['-keep class ' + ','.join(keep) + ' { *; }',
-             '-keep class ' + prefix + 'MainActivity { <methods>; }']
-    (out / 'services.pro').write_text('\n'.join(rules)+'\n')
     flags = ['package dev.bloodnative.tour;', 'final class Kits {']
     flags.append('    static final boolean LOCATION = ' + str('location' in permissions).lower() + ';')
     for key, name in radios.items():

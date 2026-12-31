@@ -1,0 +1,9 @@
+{
+  "module": "ExponentDeviceMotion",
+  "bindings": [
+    {"method": "isAvailableAsync", "as": "device_motion_available", "returns": "bool"},
+    {"method": "getPermissionsAsync", "as": "get_device_motion_permission", "returns": "DeviceMotionAccess"},
+    {"method": "requestPermissionsAsync", "as": "request_device_motion_permission", "returns": "DeviceMotionAccess"},
+    {"event": "deviceMotionDidUpdate", "as": "device_motion_changes", "returns": "DeviceMotionReading"}
+  ]
+}

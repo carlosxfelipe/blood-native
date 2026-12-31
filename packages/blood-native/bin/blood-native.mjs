@@ -17,6 +17,8 @@ const HELP = `Write iOS and Android apps in Blood.
     --explore <count>           try up to 64 orders and shrink a failing one
     --seed <n> --prefix <n>     repeat a search and keep initial steps in order
   blood-native eas [--apply]    preview or create EAS build profiles and worker hook
+  blood-native expo-audit [--json]  match declared Expo packages to typed recipes
+  blood-native expo-audit --check <names...>  check generated files and dependencies
   blood-native add --list       show typed Expo bindings and their packages
   blood-native add battery      install expo-battery and write typed bindings
   blood-native add network      read connectivity and listen for changes
@@ -70,6 +72,26 @@ const commands = {
       options: { project: { type: 'string', default: '.' }, apply: { type: 'boolean', default: false } },
     })
     configureEas(resolve(values.project), values.apply, say)
+  },
+
+  async 'expo-audit'() {
+    const { values, positionals } = parseArgs({
+      args: rest,
+      allowPositionals: true,
+      options: { project: { type: 'string', default: '.' }, json: { type: 'boolean' }, check: { type: 'boolean' } },
+    })
+    const { auditExpo, printAudit, checkBindings } = await import('../tools/expo-audit.mjs')
+    if (!!values.check !== (positionals.length > 0)) throw new Error('Usage: blood-native expo-audit [--check <names...>] [--json]')
+    if (values.check) {
+      const checks = checkBindings(resolve(values.project), positionals)
+      if (values.json) say(JSON.stringify(checks, null, 2))
+      else for (const item of checks) say(item.file + ' — ' + item.status + (item.declared ? '' : ', missing dependency ' + item.dependency))
+      if (checks.some(item => !item.declared || item.status !== 'current')) process.exitCode = 1
+      return
+    }
+    const report = auditExpo(resolve(values.project))
+    if (values.json) say(JSON.stringify(report, null, 2))
+    else printAudit(report, say)
   },
 
   async add() {

@@ -1,0 +1,9 @@
+{
+  "module": "ExponentPedometer",
+  "bindings": [
+    {"method": "isAvailableAsync", "as": "pedometer_available", "returns": "bool"},
+    {"method": "getPermissionsAsync", "as": "get_pedometer_permission", "returns": "PedometerAccess"},
+    {"method": "requestPermissionsAsync", "as": "request_pedometer_permission", "returns": "PedometerAccess"},
+    {"event": "Exponent.pedometerUpdate", "as": "pedometer_changes", "returns": "PedometerReading"}
+  ]
+}

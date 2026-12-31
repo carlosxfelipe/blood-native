@@ -848,6 +848,8 @@ A save waits for a moment, so that many in a row are written once. When the app 
 
 ## Tests
 
+[Explore taps in a headless test](TAP_WALK.md) to find a failing sequence and replay it with fewer steps.
+
 [Record a sequence of actions](RECORDER.md) to rewind a test screen and export the steps as a replay trace. Field focus and blur record stable view paths, not typed values. Pipe a copied trace into [replay](RECORDER.md#test-a-copied-trace) with `blood-native replay - --expect-text "Today"` to check the correct result.
 
 Tests run on your computer, in Blood, against the real view tree. `blood-native test` runs them.

@@ -13,6 +13,10 @@ def measure(path, minimal=False):
             names = set(package.namelist())
             for library in ('bloodapp', 'bloodnative', 'layout'):
                 assert f'lib/arm64-v8a/lib{library}.so' in names, library
+            bridge = package.read('lib/arm64-v8a/libbloodnative.so')
+            engine = package.read('lib/arm64-v8a/libbloodapp.so')
+            assert (b'Java_dev_bloodnative_tour_LiquidView_wave\0' in bridge) != minimal, 'Liquid JNI entry'
+            assert (b'bn_wave\0' in engine) != minimal, 'Liquid Blood entry'
             assert 'res/xml/plasma_widget.xml' not in names
             dex = package.read('classes.dex')
             assert b'Landroid/bluetooth/le/ScanCallback;' not in dex
@@ -21,7 +25,9 @@ def measure(path, minimal=False):
                 for radio in ('BluetoothLE', 'TagReader', 'Renderer$SystemPlayback'):
                     assert f'Ldev/bloodnative/tour/{radio};'.encode() not in dex, radio
             assert ('assets/ZXing-LICENSE.txt' in names) != minimal
-            assert (b'QRCodeReader;' in dex) != minimal
+            assert (b'Lcom/google/zxing/qrcode/decoder/' in dex) != minimal
+            for entry in ('MainActivity', 'BloodLayout', 'Engine'):
+                assert f'Ldev/bloodnative/tour/{entry};'.encode() in dex, entry
             for component in ('Services', 'Audio', 'Biometrics', 'ImageOps', 'Pickers', 'DeviceServices',
                               'Database', 'Compose', 'Renderer$Film', 'Renderer$Vector', 'LiquidView', 'CameraView'):
                 assert (f'Ldev/bloodnative/tour/{component};'.encode() in dex) != minimal, component

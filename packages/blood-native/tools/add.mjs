@@ -35,15 +35,42 @@ const recipes = new Map([
   ['review-prompt', ['expo-store-review']],
   ['display-brightness', ['expo-brightness']],
   ['orientation-lock', ['expo-screen-orientation']],
+  ['notification-request', [
+    'expo-notifications',
+    'NotificationOptions { pub allowAlert: bool = true, pub allowBadge: bool = false, pub allowSound: bool = false }',
+    'NotificationAccess { pub status: str, pub granted: bool, pub canAskAgain: bool }',
+  ]],
+  ['notification-schedule', [
+    'expo-notifications',
+    'ReminderContent { pub title: str, pub body: str }',
+    'ReminderInterval { pub type: str = "timeInterval", pub seconds: u32, pub repeats: bool = false }',
+  ]],
+  ['notification-dismiss', ['expo-notifications']],
+  ['keep-awake-tags', ['expo-keep-awake']],
+  ['haptics', [
+    'expo-haptics',
+    'enum HapticImpact { light, medium, heavy, soft, rigid }',
+    'enum HapticNotice { success, warning, error }',
+  ]],
+  ['pedometer', [
+    'expo-sensors',
+    'PedometerAccess { pub status: str, pub granted: bool, pub canAskAgain: bool }',
+    'PedometerReading { pub steps: f64 }',
+  ]],
+  ['device-motion', [
+    'expo-sensors',
+    'DeviceMotionAccess { pub status: str, pub granted: bool, pub canAskAgain: bool }',
+    'DeviceMotionReading { pub orientation: i32 }',
+  ]],
 ])
 
 export function listBindings() {
   return Array.from(recipes, ([name, [dependency]]) => ({ name, dependency }))
 }
 
-export function addBinding(key, folder, dryRun, say) {
+export function describeBinding(key, folder) {
   if (!recipes.has(key)) throw new Error('Usage: blood-native add <name>. Run blood-native add --list to see available bindings.')
-  const [dependency, record] = recipes.get(key)
+  const [dependency, ...records] = recipes.get(key)
   const root = realpathSync(folder)
   const { app } = openProject(root)
   const dir = realpathSync(app)
@@ -51,9 +78,18 @@ export function addBinding(key, folder, dryRun, say) {
   if (path === '..' || path.startsWith('..' + sep) || isAbsolute(path)) throw new Error('The source folder must be inside the app.')
   const name = /name:\s*"([^"]+)"/.exec(readFileSync(join(dir, 'package.blood'), 'utf8'))?.[1] ?? 'app'
   const contract = JSON.parse(readFileSync(new URL('./recipes/' + key + '.json', import.meta.url), 'utf8'))
-  const source = generateModule({ ...contract, namespace: name }) + (record ? '\n@derive(Eq, std.Json)\npub struct ' + record + '\n' : '')
+  const declarations = records.map(record => {
+    const declaration = record.startsWith('enum ') ? record : 'struct ' + record
+    return '\n@derive(Eq, std.Json)\npub ' + declaration + '\n'
+  })
+  const source = generateModule({ ...contract, namespace: name }) + declarations.join('')
   const file = join(dir, key + '.blood')
   const label = relative(root, file)
+  return { root, app, dir, name, contract, source, file, label, dependency }
+}
+
+export function addBinding(key, folder, dryRun, say) {
+  const { root, app, dir, name, contract, source, file, label, dependency } = describeBinding(key, folder)
   const check = () => {
     const existing = lstatSync(file, { throwIfNoEntry: false })
     if (existing && (!existing.isFile() || !sameSource(readFileSync(file, 'utf8'), source))) {

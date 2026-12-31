@@ -16,6 +16,7 @@ bin="$(echo "$ndk"/toolchains/llvm/prebuilt/*/bin)"
 export PATH="$JAVA_HOME/bin:$sdk/platform-tools:$PATH"
 lib="$out/apk/lib/arm64-v8a"
 work="$out/project"
+rm -f "$out/symbols/mapping.txt"
 rm -rf "$out/apk" "$out/assets" "$out/res" "$out/res.zip"
 mkdir -p "$lib" "$work/.blood-native" "$out/res/raw" "$out/assets"
 standalone/prepare.sh "$work"
@@ -53,6 +54,10 @@ if [ "${PLASMA_COMPACT:-0}" = 1 ]; then
   compression=-9q
   blood_flags=(--opt z --lto full)
   link=(-Oz -ffunction-sections -fdata-sections -L"$lib" -lbloodapp -llayout -Wl,--gc-sections,--icf=safe,--version-script=standalone/android/exports.map)
+  if [ "${PLASMA_MEDIA3:-0}" != 1 ] && grep -Fxq LiquidView "$out/disabled.txt"; then
+    rm "$work/.blood-native/host/"{wave,wave_tests}.blood
+    link+=(-DBN_NO_LIQUID)
+  fi
 fi
 (cd "$out/layout" && blood build layout --release ${blood_flags[@]+"${blood_flags[@]}"} --rt-prefix bnl --emit cdylib --target android-arm64 -o "$layout")
 rm -rf "$out/classes"
@@ -97,12 +102,12 @@ if [ "${PLASMA_MEDIA3:-0}" = 1 ]; then
   fi
   source standalone/android/media3.sh
 fi
-"$tools/aapt2" link -I "$platform" --manifest "$out/AndroidManifest.xml" --rename-manifest-package "$android_id" -A "$out/assets" ${resources[@]+"${resources[@]}"} --auto-add-overlay -0 mp4 -o "$out/unsigned.apk"
+"$tools/aapt2" link -I "$platform" --manifest "$out/AndroidManifest.xml" --rename-manifest-package "$android_id" --proguard "$out/manifest.pro" -A "$out/assets" ${resources[@]+"${resources[@]}"} --auto-add-overlay -0 mp4 -o "$out/unsigned.apk"
 javac --release 11 -classpath "$classpath" -d "$out/classes" "${sources[@]}"
 jar cf "$out/classes.jar" -C "$out/classes" .
 libs+=("$out/classes.jar")
 if [ "${PLASMA_COMPACT:-0}" = 1 ] && [ "${PLASMA_MEDIA3:-0}" != 1 ]; then
-  java -cp "$tools/lib/d8.jar" com.android.tools.r8.R8 --release --pg-conf standalone/android/compact.pro --pg-conf "$out/services.pro" --min-api 28 --lib "$platform" --output "$out/apk" "${libs[@]}"
+  java -cp "$tools/lib/d8.jar" com.android.tools.r8.R8 --release --pg-conf standalone/android/compact.pro --pg-conf "$out/manifest.pro" --pg-map-output "$out/symbols/mapping.txt" --min-api 28 --lib "$platform" --output "$out/apk" "${libs[@]}"
 else
   "$tools/d8" --min-api 28 --lib "$platform" --output "$out/apk" "${libs[@]}"
 fi
