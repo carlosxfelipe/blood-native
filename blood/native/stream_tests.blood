@@ -74,3 +74,21 @@ test "coming back halfway through an answer starts a new stream, and the old one
     t.end_stream(200, "")
     assert t.text("answer") == "Hello Ada" && t.app.state.ends == 1
 }
+
+priv fn draw_parallel_chat(_: ChatState, mut v: View<ChatMsg>) {
+    v.stream("first", Request { url: "https://example.com/one" }) { move p => .Got(move p) }
+    v.stream("second", Request { url: "https://example.com/two" }) { move p => .Got(move p) }
+}
+
+test "a simulated part goes to the same single request as its end" {
+    let t = Test.open<ChatState, ChatMsg>(ChatState {}, draw_parallel_chat, on_chat)
+    assert t.screen.subscriptions.len() == 2
+    let second = t.screen.subscriptions[1].token
+    t.stream("one")
+    assert t.app.state.answer == "one"
+    t.end_stream(200, "")
+    assert t.screen.subscriptions.len() == 1 && t.screen.subscriptions[0].token == second
+    t.stream("two")
+    t.end_stream(200, "")
+    assert t.app.state.answer == "onetwo" && t.app.state.ends == 2
+}

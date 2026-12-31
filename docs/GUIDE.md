@@ -705,6 +705,8 @@ test "an answer grows" {
 - When you stop drawing it, the request is stopped and its answer sends nothing more. Coming back sends a new request, which starts from the beginning, so empty the answer when you open the screen.
 - The parts are cut where the network cuts them. A server that sends events (`data: ..`) can have one event in two parts.
 
+In tests, `t.stream` and `t.end_stream` target the first active HTTP stream. End that stream before sending parts to the next one.
+
 | Where | `v.stream` |
 | --- | --- |
 | Browser preview | Works |
