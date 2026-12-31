@@ -64,7 +64,7 @@ test('open questions keep their names and messages across app renders', (t) => {
   dom.completeRoot(1, [])
   assert.equal(body.children.length, 2)
   const [first, second] = body.children
-  const read = (box: Element, attr: string) => body.children.flatMap((dialog) => dialog.children).find((child) => child.id === box.attrs.get(attr))?.textContent
+  const read = (box: typeof first, attr: string) => body.children.flatMap((dialog) => dialog.children).find((child) => child.id === box.attrs.get(attr))?.textContent
   assert.equal(read(first, 'aria-labelledby'), 'Remove?')
   assert.equal(read(first, 'aria-describedby'), 'This cannot be undone.')
   assert.equal(read(second, 'aria-labelledby'), 'Continue?')
