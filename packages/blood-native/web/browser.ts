@@ -102,7 +102,7 @@ const builtIn: Record<string, Method> = {
     box.append(live)
     box.addEventListener('cancel', leave)
     addEventListener('keydown', key, true)
-    document.getElementById('app')!.append(box)
+    document.body.append(box)
     box.showModal()
   },
 }
