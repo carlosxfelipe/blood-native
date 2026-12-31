@@ -13,6 +13,10 @@ def measure(path, minimal=False):
             names = set(package.namelist())
             for library in ('bloodapp', 'bloodnative', 'layout'):
                 assert f'lib/arm64-v8a/lib{library}.so' in names, library
+            bridge = package.read('lib/arm64-v8a/libbloodnative.so')
+            engine = package.read('lib/arm64-v8a/libbloodapp.so')
+            assert (b'Java_dev_bloodnative_tour_LiquidView_wave\0' in bridge) != minimal, 'Liquid JNI entry'
+            assert (b'bn_wave\0' in engine) != minimal, 'Liquid Blood entry'
             assert 'res/xml/plasma_widget.xml' not in names
             dex = package.read('classes.dex')
             assert b'Landroid/bluetooth/le/ScanCallback;' not in dex

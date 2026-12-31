@@ -54,6 +54,10 @@ if [ "${PLASMA_COMPACT:-0}" = 1 ]; then
   compression=-9q
   blood_flags=(--opt z --lto full)
   link=(-Oz -ffunction-sections -fdata-sections -L"$lib" -lbloodapp -llayout -Wl,--gc-sections,--icf=safe,--version-script=standalone/android/exports.map)
+  if [ "${PLASMA_MEDIA3:-0}" != 1 ] && grep -Fxq LiquidView "$out/disabled.txt"; then
+    rm "$work/.blood-native/host/"{wave,wave_tests}.blood
+    link+=(-DBN_NO_LIQUID)
+  fi
 fi
 (cd "$out/layout" && blood build layout --release ${blood_flags[@]+"${blood_flags[@]}"} --rt-prefix bnl --emit cdylib --target android-arm64 -o "$layout")
 rm -rf "$out/classes"

@@ -90,7 +90,7 @@ The minimal starter writes `{"kits":[]}` to `plasma.json`. Omit the field to kee
 
 Camera and QR scanning share one kit. Declaring a camera, microphone or biometrics permission includes the corresponding camera, audio or biometrics kit. Motion, location and notifications include `devices`, which also includes `services` for motion readings. Choose `services` on its own for HTTP requests, storage, files, clipboard, device information, speech and screen controls. Selecting a kit alone grants no permissions. Run `plasma kits firstapp` to check the effective list.
 
-iOS excludes unused kit sources. On Android use compact builds with R8 to remove unused classes. Standard D8 builds and Media3 builds can retain disabled code. Media3 requires the video kit. The compact test also checks that the minimal counter saves another 15% over compact with all kits.
+iOS excludes unused kit sources. On Android use compact builds with R8 to remove unused classes. When the liquid kit is disabled, compact Android builds without Media3 also omit its native animation code. Standard D8 builds and Media3 builds can retain disabled code. Media3 requires the video kit. The compact test also checks that the minimal counter saves another 15% over compact with all kits.
 
 Use `plasma size` with an APK or an iOS .app directory to see the five largest files. The budget applies to APK bytes or the sum of regular files in the bundle. An overrun exits with status 1. Omit `--json` for human-readable output.
 
