@@ -43,6 +43,12 @@ function checkedAddress(text) {
 export async function writeShare(project, out, { address, picture = '', copy = false }) {
   if (picture && !/\.(png|jpe?g)$/i.test(picture)) throw new Error('--picture must be a .png or .jpg file.')
   if (picture && !existsSync(picture)) throw new Error(`There is no picture at ${picture}.`)
+  if (!copy && existsSync(join(out, 'source.json'))) {
+    throw new Error('This folder already contains source.json. Choose a fresh output folder to share without source.')
+  }
+  if (copy && !/^https?:\/\/[a-zA-Z0-9.:-]+\/[a-zA-Z0-9._~/-]*$/.test(address)) {
+    throw new Error('Use a simple site address with letters, numbers, dots, dashes or underscores for --copy.')
+  }
   await exportWeb(project, out)
   const { name, slug, description } = readConfig(project)
   const title = typeof name === 'string' ? name : 'app'
@@ -72,7 +78,7 @@ export async function writeShare(project, out, { address, picture = '', copy = f
   if (copy) {
     writeFileSync(join(out, 'source.json'), packSource(project))
     const word = String(slug ?? title).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'app'
-    const yours = readFileSync(join(own, 'web/yours.html'), 'utf8').replace('id="yours"', `id="yours" data-name="${word}"`)
+    const yours = readFileSync(join(own, 'web/yours.html'), 'utf8').replace('id="yours"', `id="yours" data-name="${word}" data-address="${address}"`)
     page = page.replace('</body>', () => `${yours}</body>`)
   }
   writeFileSync(path, page)

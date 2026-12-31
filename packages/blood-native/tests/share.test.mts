@@ -69,7 +69,9 @@ test('a chat finds a name and a picture behind the link', async (t) => {
   await writeShare(openProject(root), out, { address, picture: join(root, 'assets/icon.png'), copy: true })
   page = readFileSync(join(out, 'index.html'), 'utf8')
   assert.ok(page.includes(`<meta property="og:image" content="${address}card.png">`))
-  assert.ok(page.includes('id="yours" data-name="hop"'))
+  assert.ok(page.includes(`id="yours" data-name="hop" data-address="${address}"`))
+  await assert.rejects(writeShare(openProject(root), out, { address, copy: false }), /fresh output folder/)
+  await assert.rejects(writeShare(openProject(root), out, { address: address + 'not simple/', copy: true }), /simple site address/)
   await assert.rejects(writeShare(openProject(root), out, { address, picture: join(root, 'no.png'), copy: false }), /There is no picture/)
 })
 
@@ -137,4 +139,31 @@ test('preview shows the destination and staged files before publishing anything'
   for (const name of ['.nojekyll', 'index.html', 'app.wasm', 'runtime.js']) assert.ok(plan.includes(name))
   assert.ok(!plan.includes('source.json'))
   assert.ok(plan.includes('--publish'))
+})
+
+test('a Plasma app can share source without a package.json', async (t) => {
+  const root = scratch(t)
+  cpSync(join(repository, 'examples/counter/src'), join(root, 'src'), { recursive: true })
+  writeFileSync(join(root, 'plasma.name'), 'Cart')
+  const source = await fetchSource(await serve(t, packSource(openProject(root))))
+  assert.deepEqual(source.dependencies, [])
+  assert.ok(source.files['src/package.blood'])
+})
+
+test('shared pictures keep their names and are not replaced by the launcher', async (t) => {
+  const root = app(t)
+  writeFileSync(join(root, 'app.json'), JSON.stringify({ expo: { icon: './assets/launcher.png' } }))
+  writeFileSync(join(root, 'assets/launcher.png'), 'launcher')
+  for (const name of ['icon.png', 'été (1).png']) writeFileSync(join(root, 'assets', name), name)
+  const source = await fetchSource(await serve(t, packSource(openProject(root))))
+  const folder = join(scratch(t), 'pictures')
+  createApp(folder, { install: false, say: () => {}, source })
+  for (const name of ['icon.png', 'été (1).png']) assert.equal(readFileSync(join(folder, 'assets', name), 'utf8'), name)
+  const icon = JSON.parse(readFileSync(join(folder, 'app.json'), 'utf8')).expo.icon
+  assert.equal(readFileSync(join(folder, icon), 'utf8'), 'launcher')
+})
+
+test('a source bundle needs the Blood package descriptor', async (t) => {
+  const files = { 'src/main.blood': Buffer.from('namespace app').toString('base64') }
+  await assert.rejects(fetchSource(await serve(t, JSON.stringify({ version: 1, files }))), /no code/)
 })

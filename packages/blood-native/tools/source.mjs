@@ -4,21 +4,34 @@ import { bloodFiles, webAssetFiles } from './project.mjs'
 import { tabIcon } from './web.mjs'
 
 const LIMIT = 30_000_000
-const NAME = /^(src\/([\w-]+\/)*[\w-]+\.blood|assets\/([\w @-][\w .@-]*\/)*[\w @-][\w .@-]*\.(png|jpe?g|webp|gif)|index\.js)$/i
+const ASSET_PART = /^[\p{L}\p{M}\p{N}_ @()+-][\p{L}\p{M}\p{N}_ .@()+-]*$/u
+
+function validName(name) {
+  if (name === 'index.js' || name === 'launcher.png') return true
+  if (/^src\/([\w-]+\/)*[\w-]+\.blood$/i.test(name)) return true
+  return /^assets\/.+\.(png|jpe?g|webp|gif)$/i.test(name) && name.split('/').every((part) => ASSET_PART.test(part))
+}
 
 const readJson = (path) => JSON.parse(readFileSync(path, 'utf8'))
 
 export function packSource(project) {
   const { root, app } = project
-  const manifest = readJson(join(root, 'package.json'))
+  const descriptor = join(root, 'package.json')
+  const manifest = existsSync(descriptor) ? readJson(descriptor) : {}
   const files = {}
   const add = (name, path) => { files[name] = readFileSync(path).toString('base64') }
   for (const path of bloodFiles(app)) add(`src/${relative(app, path).split(sep).join('/')}`, path)
   for (const name of webAssetFiles(project)) add(`assets/${name}`, join(root, 'assets', name))
   const icon = tabIcon(project)
-  if (icon?.file === 'icon.png') files['assets/icon.png'] = icon.bytes.toString('base64')
+  if (icon?.file === 'icon.png') {
+    const name = files['assets/icon.png'] === undefined ? 'assets/icon.png' : 'launcher.png'
+    files[name] = icon.bytes.toString('base64')
+  }
   const main = join(root, manifest.main ?? 'index.js')
   if (existsSync(main)) add('index.js', main)
+  for (const name of Object.keys(files)) {
+    if (!validName(name)) throw new Error(`Rename ${name} before sharing a copy.`)
+  }
   return JSON.stringify({ version: 1, dependencies: Object.keys(manifest.dependencies ?? {}).sort(), files })
 }
 
@@ -33,8 +46,15 @@ export async function fetchSource(address) {
   const missing = new Error(`${address} has no code to copy. Its author can share it with: blood-native share --copy --publish`)
   const response = await fetch(url).catch((error) => { throw new Error(`${address} did not answer: ${error.cause?.message ?? error.message}`) })
   if (!response.ok) throw missing
-  const text = await response.text()
-  if (text.length > LIMIT) throw new Error(`The code at ${address} is too large.`)
+  if (!response.body) throw missing
+  const chunks = []
+  let size = 0
+  for await (const chunk of response.body) {
+    size += chunk.byteLength
+    if (size > LIMIT) throw new Error(`The code at ${address} is too large.`)
+    chunks.push(chunk)
+  }
+  const text = Buffer.concat(chunks).toString('utf8')
   let source
   try {
     source = JSON.parse(text)
@@ -43,8 +63,9 @@ export async function fetchSource(address) {
   }
   if (source?.version !== 1 || typeof source.files !== 'object' || !source.files?.['src/main.blood']) throw missing
   for (const [name, data] of Object.entries(source.files)) {
-    if (!NAME.test(name) || typeof data !== 'string') throw new Error(`The code at ${address} has a file that an app doesn't have: ${JSON.stringify(name)}. Nothing was written.`)
+    if (!validName(name) || typeof data !== 'string') throw new Error(`The code at ${address} has a file that an app doesn't have: ${JSON.stringify(name)}. Nothing was written.`)
   }
+  if (!source.files['src/package.blood']) throw missing
   return source
 }
 
@@ -54,6 +75,12 @@ export function unpackSource(folder, { files, dependencies }, say) {
     const path = join(folder, name)
     mkdirSync(dirname(path), { recursive: true })
     writeFileSync(path, Buffer.from(data, 'base64'))
+  }
+  if (files['launcher.png']) {
+    const config = join(folder, 'app.json')
+    const app = readJson(config)
+    app.expo.icon = './launcher.png'
+    writeFileSync(config, `${JSON.stringify(app, null, 2)}\n`)
   }
   const path = join(folder, 'package.json')
   const manifest = readJson(path)

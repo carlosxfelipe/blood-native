@@ -27,7 +27,7 @@
 const at = (id) => document.getElementById(id)
 const yours = at('yours')
 const narrow = matchMedia('(max-width: 500px)')
-const command = `npx blood-native new my-${yours.dataset.name} --from ${new URL('.', location.href)}`
+const command = `npx blood-native new my-${yours.dataset.name} --from ${yours.dataset.address}`
 for (const word of command.split(' ')) {
   const part = document.createElement('span')
   part.textContent = word
