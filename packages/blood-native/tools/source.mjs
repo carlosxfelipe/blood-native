@@ -30,7 +30,7 @@ export async function fetchSource(address) {
     throw new Error(`--from must be a web address, and is "${address}".`)
   }
   if (url.protocol !== 'https:' && !['localhost', '127.0.0.1'].includes(url.hostname)) throw new Error('--from must start with https://.')
-  const missing = new Error(`${address} has no code to copy. Its author can share it with: blood-native share --copy`)
+  const missing = new Error(`${address} has no code to copy. Its author can share it with: blood-native share --copy --publish`)
   const response = await fetch(url).catch((error) => { throw new Error(`${address} did not answer: ${error.cause?.message ?? error.message}`) })
   if (!response.ok) throw missing
   const text = await response.text()
