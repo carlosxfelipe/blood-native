@@ -17,6 +17,7 @@ const HELP = `Write iOS and Android apps in Blood.
     --explore <count>           try up to 64 orders and shrink a failing one
     --seed <n> --prefix <n>     repeat a search and keep initial steps in order
   blood-native eas [--apply]    preview or create EAS build profiles and worker hook
+  blood-native expo-audit [--json]  match declared Expo packages to typed recipes
   blood-native add --list       show typed Expo bindings and their packages
   blood-native add battery      install expo-battery and write typed bindings
   blood-native add network      read connectivity and listen for changes
@@ -70,6 +71,17 @@ const commands = {
       options: { project: { type: 'string', default: '.' }, apply: { type: 'boolean', default: false } },
     })
     configureEas(resolve(values.project), values.apply, say)
+  },
+
+  async 'expo-audit'() {
+    const { values } = parseArgs({
+      args: rest,
+      options: { project: { type: 'string', default: '.' }, json: { type: 'boolean' } },
+    })
+    const { auditExpo, printAudit } = await import('../tools/expo-audit.mjs')
+    const report = auditExpo(resolve(values.project))
+    if (values.json) say(JSON.stringify(report, null, 2))
+    else printAudit(report, say)
   },
 
   async add() {
