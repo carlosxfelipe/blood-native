@@ -164,7 +164,7 @@ test('list and generate all typed Expo recipes together', async (t) => {
   const list = spawnSync(process.execPath, [cli, 'add', '--list'], { encoding: 'utf8' })
   assert.equal(list.status, 0, list.stderr)
   const recipes = list.stdout.trim().split('\n').map(line => line.trim().split(/\s+/))
-  assert.equal(new Set(recipes.map(([key]) => key)).size, 36)
+  assert.equal(new Set(recipes.map(([key]) => key)).size, 40)
   for (const [key, dependency] of recipes) {
     const result = add(key)
     assert.equal(result.status, 0, result.stderr)
@@ -381,6 +381,70 @@ test "haptics start on a tap, recover from a missing module and encode native st
         assert t.called("ExpoHaptics", "notificationAsync") == "[\"warning\"]"
         t.reply("ExpoHaptics", 200, "null")
         assert t.text("phase") == "done"
+    }
+}
+`)
+  writeFileSync(join(dir, 'screens/media_tests.blood'), String.raw`namespace power
+
+struct MediaProbe { step: str = "open" }
+
+@derive(Eq)
+enum MediaMsg { Advance(str) }
+
+priv fn media_on(mut s: MediaProbe, move msg: MediaMsg, mut _: native.Cmds<MediaMsg>) {
+    match move msg { .Advance(step) => s.step = move step }
+}
+
+priv fn media_draw(s: MediaProbe, mut v: native.View<MediaMsg>) {
+    if s.step == "open" {
+        installation_time_ms(mut v, "installed") { move r =>
+            .Advance(if r is .Ok(ms) && ms == 1700000000000.0 { "prevent" } else { "failed" })
+        }
+    } else if s.step == "prevent" {
+        prevent_screen_capture(mut v, "prevent") { move r => .Advance(if r is .Ok { "allow" } else { "failed" }) }
+    } else if s.step == "allow" {
+        allow_screen_capture(mut v, "allow") { move r => .Advance(if r is .Ok { "size" } else { "failed" }) }
+    } else if s.step == "size" {
+        video_cache_bytes(mut v, "size") { move r =>
+            .Advance(if r is .Ok(bytes) && bytes > 0.0 { "clear" } else { "failed" })
+        }
+    } else if s.step == "clear" {
+        clear_video_cache(mut v, "clear") { move r => .Advance(if r is .Ok { "limit" } else { "failed" }) }
+    } else if s.step == "limit" {
+        set_video_cache_bytes(mut v, "limit", 1048576) { move r => .Advance(if r is .Ok { "memory" } else { "failed" }) }
+    } else if s.step == "memory" {
+        clear_image_memory_cache(mut v, "memory") { move r => .Advance(if r is .Ok(true) { "disk" } else { "failed" }) }
+    } else if s.step == "disk" {
+        clear_image_disk_cache(mut v, "disk") { move r => .Advance(if r is .Ok(true) { "done" } else { "failed" }) }
+    }
+    v.text("step", s.step, native.Style {})
+}
+
+test "native media commands preserve timestamps, restore capture and handle unavailable caches" {
+    for platform in [native.Platform.Ios, .Android] {
+        let env = native.Env { platform }
+        let t = native.Test.open_in<MediaProbe, MediaMsg>(MediaProbe {}, env, media_draw, media_on)
+        assert t.called("ExpoApplication", "getInstallationTimeAsync") == "[]"
+        t.reply("ExpoApplication", 200, "1700000000000")
+        assert t.called("ExpoScreenCapture", "preventScreenCapture") == "[]"
+        t.reply("ExpoScreenCapture", 200, "null")
+        assert t.called("ExpoScreenCapture", "allowScreenCapture") == "[]"
+        t.reply("ExpoScreenCapture", 200, "null")
+        assert t.called("ExpoVideo", "getCurrentVideoCacheSize") == "[]"
+        t.reply("ExpoVideo", 200, "4294967296")
+        assert t.called("ExpoVideo", "clearVideoCacheAsync") == "[]"
+        t.reply("ExpoVideo", 200, "null")
+        assert t.called("ExpoVideo", "setVideoCacheSizeAsync") == "[1048576]"
+        t.reply("ExpoVideo", 200, "null")
+        assert t.called("ExpoImage", "clearMemoryCache") == "[]"
+        t.reply("ExpoImage", 200, "true")
+        assert t.called("ExpoImage", "clearDiskCache") == "[]"
+        t.reply("ExpoImage", 200, "false")
+        assert t.text("step") == "failed"
+        let denied = native.Test.open_in<MediaProbe, MediaMsg>(MediaProbe { step: "prevent" }, env, media_draw, media_on)
+        denied.reply("ExpoScreenCapture", 500, "unsupported")
+        assert denied.called("ExpoScreenCapture", "allowScreenCapture") == ""
+        assert denied.text("step") == "failed"
     }
 }
 `)

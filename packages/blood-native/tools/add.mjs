@@ -47,6 +47,10 @@ const recipes = new Map([
   ]],
   ['notification-dismiss', ['expo-notifications']],
   ['keep-awake-tags', ['expo-keep-awake']],
+  ['application', ['expo-application']],
+  ['screen-capture', ['expo-screen-capture']],
+  ['image-cache', ['expo-image']],
+  ['video-cache', ['expo-video']],
   ['haptics', [
     'expo-haptics',
     'enum HapticImpact { light, medium, heavy, soft, rigid }',

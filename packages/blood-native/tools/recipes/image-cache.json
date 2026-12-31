@@ -1,0 +1,7 @@
+{
+  "module": "ExpoImage",
+  "bindings": [
+    {"method": "clearMemoryCache", "as": "clear_image_memory_cache", "returns": "bool"},
+    {"method": "clearDiskCache", "as": "clear_image_disk_cache", "returns": "bool"}
+  ]
+}
