@@ -89,3 +89,22 @@ A row, a cell and a search result have the same views and styles in all four. Th
 ## What is not
 
 A real phone, Android and the start of the app. FlashList and LegendList. Memory, because the app only starts its code again between two runs and stays in the same process.
+
+## From a save to the screen
+
+```sh
+npm run save                              # Tour, 10 saves, then 3 compile errors
+npm run save -- counter 5 --ios           # another app, another count, options of expo start
+```
+
+Open the app on the phone if it doesn't open by itself. The script works on a copy in `save-app`, so the example stays as it is. Every save has a text that was never compiled before, because Blood keeps what it has built.
+
+The clock is the computer's. It starts when the file is written.
+
+- **build** is the time that Metro's plugin reports.
+- **drawn** is when the app reports its first step after the reload.
+- **frame** is two animation frames after that, when the new text is on the screen.
+
+A compile error is **shown** when the app has taken its views away. The save after it takes the error out again, and `restored` means that the state came back.
+
+Most of the time is the computer's, so close what else is running.
