@@ -1,0 +1,76 @@
+namespace native
+
+@derive(Eq)
+priv enum ChatMsg { Got(Piece), Open, Close }
+
+@derive(std.Json)
+struct ChatState { open: bool = true, answer: str = "", status: u32 = 0, ends: u64 = 0, why: str = "" }
+
+priv fn draw_chat(s: ChatState, mut v: View<ChatMsg>) {
+    if !s.open {
+        v.button("open", "Open", .Open, Style {})
+        return
+    }
+    v.stream("answer", Request { url: "https://example.com/chat", method: "POST", body: "{}" }) { move p => .Got(move p) }
+    v.text("answer", s.answer, Style {})
+    v.button("close", "Close", .Close, Style {})
+}
+
+priv fn on_chat(mut s: ChatState, move msg: ChatMsg, mut cmds: Cmds<ChatMsg>) {
+    match move msg {
+        .Got(p) => {
+            if !p.done {
+                s.answer.push(p.text)
+                return
+            }
+            s.ends += 1
+            s.status = p.status
+            if !p.ok { s.why = p.text.clone() }
+        }
+        .Open => {
+            s.open = true
+            s.answer = ""
+        }
+        .Close => s.open = false
+    }
+}
+
+test "an answer grows on the screen and ends once" {
+    let t = Test.open<ChatState, ChatMsg>(ChatState {}, draw_chat, on_chat)
+    t.stream("Hel")
+    assert t.text("answer") == "Hel"
+    t.stream("lo Ada")
+    assert t.text("answer") == "Hello Ada"
+    assert t.app.state.ends == 0
+    t.end_stream(200, "")
+    assert t.app.state.ends == 1 && t.app.state.status == 200 && t.app.state.why == ""
+    assert t.screen.subscriptions.is_empty()
+    t.stream(" late")
+    assert t.text("answer") == "Hello Ada"
+}
+
+test "a stream that fails keeps what came and says why" {
+    let t = Test.open<ChatState, ChatMsg>(ChatState {}, draw_chat, on_chat)
+    t.stream("Hel")
+    t.end_stream(0, "The connection was lost")
+    assert t.text("answer") == "Hel"
+    assert t.app.state.ends == 1 && t.app.state.status == 0 && t.app.state.why == "The connection was lost"
+}
+
+test "coming back halfway through an answer starts a new stream, and the old one says nothing" {
+    let t = Test.open<ChatState, ChatMsg>(ChatState {}, draw_chat, on_chat)
+    let old = t.screen.subscriptions[0].token
+    t.stream("Hel")
+    t.tap("close")
+    assert t.screen.subscriptions.is_empty()
+    t.told(old, true, 200, "lo")
+    t.tap("open")
+    assert t.screen.subscriptions.len() == 1
+    assert t.screen.subscriptions[0].token != old
+    t.told(old, true, 200, "old")
+    t.told(old, false, 200, "")
+    assert t.text("answer") == "" && t.app.state.ends == 0
+    t.stream("Hello Ada")
+    t.end_stream(200, "")
+    assert t.text("answer") == "Hello Ada" && t.app.state.ends == 1
+}

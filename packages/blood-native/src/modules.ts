@@ -9,6 +9,7 @@ export interface Place {
   name: string
   advice?(module: string): string
   builtIn(module: string, method: string): Method | undefined
+  events?(module: string, event: string): Method | undefined
   find(module: string): Module | null | undefined
 }
 
@@ -46,6 +47,8 @@ export class Modules {
   listen(module: string, event: string, json: string, answer: Answer): Stop | void {
     try {
       const args = json ? JSON.parse(json) : []
+      const fast = this.own.has(module) ? undefined : this.place.events?.(module, event)
+      if (fast) return fast(args, answer)
       const target = [this.own.get(module), this.place.find(module)].find((each) => typeof each?.addListener === 'function')
       if (!target) return this.missing(module, 'addListener', !!(this.own.get(module) ?? this.place.find(module)), answer)
       const subscription = target.addListener(event, (data: unknown) => answer(true, 200, said(data)), ...args)
