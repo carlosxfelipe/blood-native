@@ -11,6 +11,10 @@ const HELP = `Write iOS and Android apps in Blood.
   blood-native test [...]       run the app's tests with blood test
   blood-native web              open the app in a browser, reloads when you save
   blood-native export <folder>  write the browser version to a folder
+  blood-native share            show what goes public, ask, and put the browser version on GitHub Pages
+    --yes                       don't ask
+    --picture <file>            the picture that a chat shows with the link
+    --out <folder> --url <address>  write it for another host instead
   blood-native verify --structure    check view keys and navigation children without a rule file
   blood-native verify [rules.json]   search for a broken UI expectation and write a regression test (--out file)
   blood-native replay <trace|-> replay a UI trace from file or stdin (--expect-text value, --minimize, --out file or --mcp)
@@ -124,6 +128,32 @@ const commands = {
     const { exportWeb } = await import('../tools/web.mjs')
     await exportWeb(openProject(resolve(values.project)), resolve(positionals[0]))
     say(`Wrote ${positionals[0]}`)
+  },
+
+  async share() {
+    const { values } = parseArgs({
+      args: rest,
+      options: {
+        project: { type: 'string', default: '.' },
+        out: { type: 'string' }, url: { type: 'string' },
+        picture: { type: 'string' }, yes: { type: 'boolean', default: false },
+      },
+    })
+    const { share } = await import('../tools/share.mjs')
+    const agree = async () => {
+      if (values.yes) return true
+      if (!process.stdin.isTTY) {
+        say('\nTo put it online, run it again with --yes.')
+        return false
+      }
+      const { createInterface } = await import('node:readline/promises')
+      const asking = createInterface({ input: process.stdin, output: process.stdout })
+      const answer = await asking.question('\nPut it online? (y/N) ')
+      asking.close()
+      return /^y(es)?$/i.test(answer.trim())
+    }
+    const paths = { out: values.out && resolve(values.out), picture: values.picture && resolve(values.picture) }
+    if (!(await share(openProject(resolve(values.project)), { ...values, ...paths }, say, agree))) process.exitCode = 1
   },
 
   async doctor() {
