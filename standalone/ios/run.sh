@@ -27,9 +27,17 @@ rm -rf "$app"
 mkdir "$app"
 work="$out/project"
 standalone/prepare.sh "$work"
-(cd "$out/layout" && blood build layout --release --rt-prefix bnl --emit staticlib --target "$blood_target" -o "$out/liblayout.a")
-xcrun --sdk "$platform" clang -target "$target" -isysroot "$sdk" -O2 -c standalone/layout/adapter.c -o "$out/adapter.o"
-(cd "$work" && blood build bn_host --release --emit staticlib --target "$blood_target" -o "$out/libbloodapp.a")
+blood_flags=()
+swift_flags=()
+opt=-O2
+if [ "${PLASMA_COMPACT:-0}" = 1 ]; then
+  blood_flags=(--opt z --lto full)
+  swift_flags=(-Osize -whole-module-optimization -Xlinker -dead_strip)
+  opt=-Oz
+fi
+(cd "$out/layout" && blood build layout --release ${blood_flags[@]+"${blood_flags[@]}"} --rt-prefix bnl --emit staticlib --target "$blood_target" -o "$out/liblayout.a")
+xcrun --sdk "$platform" clang -target "$target" -isysroot "$sdk" "$opt" -c standalone/layout/adapter.c -o "$out/adapter.o"
+(cd "$work" && blood build bn_host --release ${blood_flags[@]+"${blood_flags[@]}"} --emit staticlib --target "$blood_target" -o "$out/libbloodapp.a")
 if [ -f "$app_dir/plasma.json" ]; then
   python3 standalone/package.py ios "$app_dir" "$app"
 else
@@ -50,7 +58,11 @@ else
   plutil -insert CFBundleSupportedPlatforms -json '["iPhoneOS"]' "$app/Info.plist"
   plutil -insert UIDeviceFamily -json '[1]' "$app/Info.plist"
 fi
-xcrun --sdk "$platform" swiftc -sdk "$sdk" -target "$target" -I standalone/layout -I packages/blood-native/ios -import-objc-header standalone/ios/Bridge.h standalone/ios/*.swift "$out/adapter.o" "$out/libbloodapp.a" "$out/liblayout.a" ${link[@]+"${link[@]}"} -o "$app/Tour"
+xcrun --sdk "$platform" swiftc ${swift_flags[@]+"${swift_flags[@]}"} -sdk "$sdk" -target "$target" -I standalone/layout -I packages/blood-native/ios -import-objc-header standalone/ios/Bridge.h standalone/ios/*.swift "$out/adapter.o" "$out/libbloodapp.a" "$out/liblayout.a" ${link[@]+"${link[@]}"} -o "$app/Tour"
+if [ "${PLASMA_COMPACT:-0}" = 1 ]; then
+  cp "$app/Tour" "$out/Tour-unstripped"
+  xcrun strip -Sx "$app/Tour"
+fi
 if [ "$platform" = iphoneos ]; then
   xcrun vtool -show-build "$app/Tour" | grep -E 'platform IOS$'
   echo "Device build without provisioning or distribution signing: $app"
