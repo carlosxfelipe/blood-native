@@ -47,6 +47,18 @@ To try a failure, add `if t.app.state.count != 0 { return "Count changed" }` bef
 - On failure, the walk removes chunks and individual taps. Every attempt starts fresh and must reach the same problem message through available controls. `probes` counts attempts. `limited` means the walk ran out of its 128 attempts. Even a completed reduction may leave a shorter sequence undiscovered.
 - `recording` holds the reduced steps on failure or all taps on success. For a valid tree, replay them with `t.travel(start_counter(), walk.recording)` on a fresh test in the same environment. A [replay trace](REPLAY.md) can express a text expectation. Keep custom checks in Blood if they also read app state.
 
+## Check the screen after a tap and its undo
+
+From a checkout with npm dependencies and Google Chrome installed, run:
+
+```sh
+npm run shots -- --round-trip examples/counter .shots More Less
+```
+
+This builds the browser preview once. Chrome opens a fresh page at 320×568, 393×852 and 430×932 in light and dark mode. Each run saves the first screen and one PNG per tap. Use exact, unique text for each tap. The preview reads exported files locally and blocks external requests.
+
+With `--round-trip`, at least one frame must change and the final PNG must match the first one byte for byte. Use a deterministic screen without clocks or ongoing animations. Omit the flag to capture a flow that ends on a different screen. The images show the browser renderer. Check native controls on each target separately.
+
 ## Replay the reduced steps
 
 Keep the recording when you want to check a fix without rerunning the search. Add this second test below the first one. It models a rule that fails on the first count change, saves the reduced steps, then replays them with the real counter rule.
@@ -85,15 +97,3 @@ printf '%s\n' '{"version":1,"steps":[["tap","screen/buttons/more"]],"platform":"
 ```
 
 The command exits 1 and reports that the counter shows 1 instead of 0. Change the expected text to `"1"` and rerun it to check the passing case.
-
-## Check the screen after a tap and its undo
-
-From a checkout with npm dependencies and Google Chrome installed, run:
-
-```sh
-npm run shots -- --round-trip examples/counter .shots More Less
-```
-
-This builds the browser preview once. Chrome opens a fresh page at 320×568, 393×852 and 430×932 in light and dark mode. Each run saves the first screen and one PNG per tap. Use exact, unique text for each tap. The preview reads exported files locally and blocks external requests.
-
-With `--round-trip`, at least one frame must change and the final PNG must match the first one byte for byte. Use a deterministic screen without clocks or ongoing animations. Omit the flag to capture a flow that ends on a different screen. The images show the browser renderer. Check native controls on each target separately.
