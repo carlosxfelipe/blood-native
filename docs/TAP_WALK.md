@@ -46,3 +46,42 @@ To try a failure, add `if t.app.state.count != 0 { return "Count changed" }` bef
 - `explored` counts original taps up to the requested limit or 64, whichever is lower. The walk stops at the first problem. It only taps. It does not type, wait for timers, or supply module replies.
 - On failure, the walk removes chunks and individual taps. Every attempt starts fresh and must reach the same problem message through available controls. `probes` counts attempts. `limited` means the walk ran out of its 128 attempts. Even a completed reduction may leave a shorter sequence undiscovered.
 - `recording` holds the reduced steps on failure or all taps on success. For a valid tree, replay them with `t.travel(start_counter(), walk.recording)` on a fresh test in the same environment. A [replay trace](REPLAY.md) can express a text expectation. Keep custom checks in Blood if they also read app state.
+
+## Replay the reduced steps
+
+Keep the recording when you want to check a fix without rerunning the search. Add this second test below the first one. It models a rule that fails on the first count change, saves the reduced steps, then replays them with the real counter rule.
+
+```blood
+priv fn frozen_counter(t: native.Test<State, Msg>) -> str {
+    if t.app.state.count != 0 { "Count changed" } else { "" }
+}
+
+test "the saved taps still update the displayed count" {
+    for platform in [native.Platform.Ios, .Android] {
+        let env = native.Env { platform }
+        let walk = native.walk_taps<State, Msg>(start_counter, record_counter, on, env, 42, 16, frozen_counter)
+        assert walk.problem == "Count changed"
+        let saved = std.json.encode(walk.recording)
+        let steps = std.json.decode<native.Recorder>(saved)?
+        let before = native.replay_taps<State, Msg>(start_counter, record_counter, on, env, steps, frozen_counter)
+        assert before == .Some("Count changed")
+        let after = native.replay_taps<State, Msg>(start_counter, record_counter, on, env, steps, check_counter)
+        assert after == .Some("")
+        let trace = steps.trace(native.TraceGoal { path: "screen/count", text: "0", platform })
+        assert !trace.is_empty()
+    }
+}
+```
+
+Use the same initial state, environment and recording wrapper on replay. The active prefix ends at the recording cursor. A replay returns `.Some("")` on success or `.Some(message)` for a failure at the end, including a structure error. It returns `.None` for an invalid prefix, a non-tap action, a control that is no longer recordable, or an earlier failure that prevents completing the sequence. Treat this as an incomplete replay.
+
+The two export formats serve different purposes. Keep `saved` for Blood's `replay_taps`. For the [replay CLI](REPLAY.md), use `trace`, which includes the platform and a visible text expectation. The example sets the expected count to zero to reproduce the frozen counter rule. A nonzero result is deliberate here. Use synthetic view keys and text, and review a trace before sharing it.
+
+From the repository root, try the Android trace produced by the example with Blood 0.0.28.
+
+```sh
+printf '%s\n' '{"version":1,"steps":[["tap","screen/buttons/more"]],"platform":"Android","expect":["screen/count","0"]}' \
+  | node packages/blood-native/bin/blood-native.mjs replay - --project examples/counter
+```
+
+The command exits 1 and reports that the counter shows 1 instead of 0. Change the expected text to `"1"` and rerun it to check the passing case.

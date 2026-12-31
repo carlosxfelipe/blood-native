@@ -65,3 +65,24 @@ pub fn walk_taps<S: std.Storable, Msg: std.Clone + std.Storable>(
     for path in paths { assert result.recording.record(.Tap(path.clone())) }
     move result
 }
+
+pub fn replay_taps<S: std.Storable, Msg: std.Clone + std.Storable>(
+    initial: fn() -> S, draw: fn(S, mut View<Msg>) -> (), on: fn(mut S, move Msg, mut Cmds<Msg>) -> (),
+    env: Env, recording: Recorder, check: fn(Test<S, Msg>) -> str,
+) -> Option<str> {
+    if !recording.valid_prefix() { return .None }
+    let t = Test.inspect_in<S, Msg>(initial(), env, draw, on)
+    let issue = walk_problem(t, check)
+    for i in 0..recording.cursor {
+        if !issue.is_empty() { return .None }
+        match recording.steps[i] {
+            .Tap(path) => {
+                if !t.taps().contains(path) { return .None }
+                t.tap(path)
+            }
+            _ => return .None
+        }
+        issue = walk_problem(t, check)
+    }
+    .Some(move issue)
+}

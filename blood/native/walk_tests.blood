@@ -96,3 +96,37 @@ test "tap walk checks the first draw even with zero taps" {
     assert result.problem == "Already broken"
     assert result.explored == 0 && result.recording.cursor == 0 && result.probes == 0
 }
+
+test "export and replay a reduced failure on a fresh screen" {
+    for platform in [Platform.Ios, .Android] {
+        let env = Env { platform }
+        let walk = walk_taps<WalkState, WalkMessage>(walk_init, walk_draw, walk_on, env, 2, 32, lost_title)
+        let saved = std.json.encode(walk.recording)
+        let restored = std.json.decode<Recorder>(saved)?
+        let goal = TraceGoal { path: "title", text: "Ready", platform }
+        let trace = restored.trace(goal)
+        assert trace.contains("[[\"tap\",\"open\"],[\"tap\",\"save\"]]")
+        assert trace.contains("\"expect\":[\"title\",\"Ready\"]")
+        assert trace.contains("\"platform\":\"Android\"") == (platform is .Android)
+        assert replay_taps<WalkState, WalkMessage>(walk_init, walk_draw, walk_on, env, restored, lost_title) == .Some(walk.problem.clone())
+        restored.rewind()
+        assert replay_taps<WalkState, WalkMessage>(walk_init, walk_draw, walk_on, env, restored, lost_title) == .Some("")
+        let broken = walk_taps<WalkState, WalkMessage>(walk_init, walk_bad_stack, walk_on, env, 0, 8, walk_count_problem)
+        assert replay_taps<WalkState, WalkMessage>(walk_init, walk_bad_stack, walk_on, env, broken.recording, walk_count_problem) == .Some(broken.problem.clone())
+    }
+}
+
+test "tap replay rejects unavailable, excluded or malformed actions" {
+    for step in [Recorded.Tap("private"), .Tap("save"), .Tap("missing"), .Press("open"), .Wait(1)] {
+        let r = Recorder {}
+        assert r.record(step.clone())
+        assert replay_taps<WalkState, WalkMessage>(walk_init, walk_draw, walk_on, Env {}, r, lost_title) is .None
+    }
+    let malformed = Recorder { cursor: 1 }
+    assert replay_taps<WalkState, WalkMessage>(walk_init, walk_draw, walk_on, Env {}, malformed, lost_title) is .None
+    let longer = Recorder {}
+    assert longer.record(.Tap("open"))
+    assert longer.record(.Tap("save"))
+    assert longer.record(.Tap("noise"))
+    assert replay_taps<WalkState, WalkMessage>(walk_init, walk_draw, walk_on, Env {}, longer, lost_title) is .None
+}
