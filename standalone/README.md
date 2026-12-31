@@ -94,6 +94,14 @@ iOS excludes unused kit sources. On Android use compact builds with R8 to remove
 
 Use `plasma size` with an APK or an iOS .app directory to see the five largest files. The budget applies to APK bytes or the sum of regular files in the bundle. An overrun exits with status 1. Omit `--json` for human-readable output.
 
+Compare two builds of the same app and target. Save the previous artifact before rebuilding because the output path is reused.
+
+```sh
+plasma size .build/android/Tour.apk --baseline previous.apk --max-growth-bytes 0
+```
+
+This fails if the APK grew. Use two `.app` folders for iOS. With `--json`, `comparison.bytes` and `comparison.percent` give the signed change against the baseline. The five largest changes in `comparison.files` are unpacked bytes, including added and removed files. APK compression and signing can change the total independently. If you set both budgets, the stricter limit applies.
+
 For a local browser preview run `plasma preview firstapp` or specify a port with `plasma preview firstapp 4894`. This uses Node and the Blood web toolchain. Check platform services and permissions in the native app.
 
 ## Create an app
