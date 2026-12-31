@@ -924,6 +924,9 @@ A release build compiles your Blood code to machine code for the phone and links
 | `auto` | JavaScript copy | Native library, or the JavaScript copy after an update over the air | All. The library needs 64-bit ARM, the others run the copy |
 | `native` | Native library until you save a change, then the JavaScript copy | Native library only, and a smaller bundle | Only 64-bit ARM (`arm64-v8a`) |
 | `javascript` | JavaScript copy | JavaScript copy | All |
+| `hidden-browser` | WebAssembly, in a hidden browser on the phone | As `auto` | As `auto` |
+
+`hidden-browser` makes a save faster in Expo, because your code doesn't have to become JavaScript. You still see native views. If the phone can't use it, the JavaScript copy runs. To try it once, start with `BLOOD_ENGINE=hidden-browser npx expo start`. [How it works](ARCHITECTURE.md#the-hidden-browser)
 
 The processors are written into `android/` when Expo makes that folder, so run `npx expo prebuild` again after you change `engine`.
 

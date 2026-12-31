@@ -239,7 +239,7 @@ test('a wrong engine name is refused', () => {
   cpSync(join(repository, 'template'), root, { recursive: true, filter: (path) => !/\.blood(-native)?$/.test(path) || path.startsWith(join(repository, 'template/src')) })
   const manifest = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
   writeFileSync(join(root, 'package.json'), JSON.stringify({ ...manifest, 'blood-native': { engine: 'wasm' } }))
-  assert.throws(() => openProject(root), /auto, native or javascript/)
+  assert.throws(() => openProject(root), /auto, native, javascript or hidden-browser/)
 })
 
 test('an app says which Blood it needs', () => {

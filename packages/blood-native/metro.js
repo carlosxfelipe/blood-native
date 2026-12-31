@@ -49,8 +49,10 @@ function withBloodNative(config, options = {}) {
       enhanceMiddleware(middleware, server) {
         const next = config.server?.enhanceMiddleware?.(middleware, server) ?? middleware
         return (request, response, done) => {
-          if (!/\.bundle\b/.test(request.url ?? '')) return next(request, response, done)
-          ready.then(() => next(request, response, done))
+          const url = request.url ?? ''
+          const ours = url.startsWith('/blood-native/')
+          if (!ours && !/\.bundle\b/.test(url)) return next(request, response, done)
+          ready.then((hidden) => (ours && hidden ? hidden.serve(request, response) : next(request, response, done)))
         }
       },
     },
@@ -64,6 +66,7 @@ async function start(root, output, options) {
   const { watchFolder } = await import('./tools/watch.mjs')
   const project = openProject(root)
   const say = (line) => console.log(`${paint('red', 'blood')} ${line}`)
+  const hidden = project.options.engine === 'hidden-browser' ? (await import('./tools/hidden.mjs')).openHidden(project, build) : null
 
   let building = false
   let again = false
@@ -76,8 +79,9 @@ async function start(root, output, options) {
     const from = Date.now()
     try {
       const { hash } = syncProject(project)
-      const { size } = await buildScript(project, { hash })
-      say(`built in ${((Date.now() - from) / 1000).toFixed(1)} s (${Math.round(size / 1024)} KB)`)
+      const wasm = (await hidden?.build()) ?? 0
+      const { size } = await buildScript(project, { hash, wasm: wasm > 0 })
+      say(`built in ${((Date.now() - from) / 1000).toFixed(1)} s (${Math.round((wasm + size) / 1024)} KB)`)
     } catch (error) {
       const message = error instanceof BloodError ? error.message : String(error?.stack ?? error)
       say(`could not build\n${message}`)
@@ -91,7 +95,7 @@ async function start(root, output, options) {
   }
 
   await build()
-  if (process.env.CI || options.watch === false) return
+  if (process.env.CI || options.watch === false) return hidden
   let timer
   for (const folder of inRepository ? [project.app, libraryRoot()] : [project.app]) {
     watchFolder(folder, (name) => {
@@ -101,6 +105,7 @@ async function start(root, output, options) {
     }, (error) => say(String(error?.stack ?? error)))
   }
   say(`watching ${bloodFiles(project.app).length} files in ${project.options.app}/`)
+  return hidden
 }
 
 module.exports = { withBloodNative }

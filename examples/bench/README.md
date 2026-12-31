@@ -108,3 +108,5 @@ The clock is the computer's. It starts when the file is written.
 A compile error is **shown** when the app has taken its views away. The save after it takes the error out again, and `restored` means that the state came back.
 
 Most of the time is the computer's, so close what else is running.
+
+Set `BLOOD_ENGINE` to `hidden-browser` to measure the [hidden browser](../../docs/ARCHITECTURE.md#the-hidden-browser). Only compare runs that were made one after the other.

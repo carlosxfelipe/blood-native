@@ -18,6 +18,7 @@
     "bin",
     "web/page.html",
     "web/runtime.js",
+    "web/hidden.js",
     "template",
     "entry.js",
     "metro.js",

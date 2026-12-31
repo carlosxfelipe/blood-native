@@ -21,6 +21,7 @@ export class FakeFabric {
   roots = new Map<number, FakeNode[]>()
   animation: object | null = null
   height: (node: FakeNode) => number = () => 852
+  committed: (() => void) | null = null
 
   createNode(tag: number, view: string, rootTag: number, props: Props, handle: object): FakeNode {
     this.calls.createNode++
@@ -70,6 +71,7 @@ export class FakeFabric {
     set.forEach(seal)
     this.roots.set(rootTag, set)
     this.commits.push(set)
+    this.committed?.()
   }
 
   registerEventHandler(handler: Handler) {

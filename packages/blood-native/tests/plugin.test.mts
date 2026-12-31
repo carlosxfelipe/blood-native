@@ -29,7 +29,7 @@ test('an app that only runs its native library is built for 64-bit ARM alone', a
 })
 
 test('an app with a JavaScript copy is built for every processor', async () => {
-  for (const options of [{}, { engine: 'auto' }, { engine: 'javascript' }]) {
+  for (const options of [{}, { engine: 'auto' }, { engine: 'javascript' }, { engine: 'hidden-browser' }]) {
     assert.equal((await gradle(options, ALL)).reactNativeArchitectures, ALL)
   }
 })

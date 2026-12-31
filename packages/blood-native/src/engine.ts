@@ -2,7 +2,8 @@ import { Output, type Writer } from './wire'
 
 export interface Engine {
   readonly kind: 'native' | 'javascript' | 'wasm'
-  step(input: Writer, output: Output): Output
+  listen?(answered: (output: Output) => void): void
+  step(input: Writer, output: Output): Output | null
   save(): string | null
   load(state: string): boolean
   close(): void
@@ -34,13 +35,13 @@ export interface NativeApp {
 
 const START = 64 * 1024
 
-function readAscii(bytes: Uint8Array, size: number): string {
+export function readAscii(bytes: Uint8Array, size: number): string {
   let text = ''
   for (let i = 0; i < size; i++) text += String.fromCharCode(bytes[i])
   return text
 }
 
-function writeAscii(text: string): Uint8Array {
+export function writeAscii(text: string): Uint8Array {
   const bytes = new Uint8Array(text.length)
   for (let i = 0; i < text.length; i++) bytes[i] = text.charCodeAt(i)
   return bytes

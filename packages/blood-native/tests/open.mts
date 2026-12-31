@@ -55,7 +55,7 @@ const packages: Record<string, unknown> = {
   'react-native-safe-area-context': { initialWindowMetrics: { insets: { top: 59, right: 0, bottom: 34, left: 0 } } },
 }
 
-const fabric = new FakeFabric()
+export const fabric = new FakeFabric()
 const { run, stats } = await prepare()
 
 async function prepare() {
@@ -74,11 +74,15 @@ function load(source: string) {
 }
 
 export async function openExample(name: string, { os = 'ios' } = {}) {
-  fake.os = os
   const project = openProject(resolve(repository, name))
   const { hash } = syncProject(project)
   await buildScript(project, { hash })
-  const source = readFileSync(join(project.work, 'app.js'), 'utf8')
+  return openScript(join(project.work, 'app.js'), os)
+}
+
+export function openScript(path: string, os = 'ios') {
+  fake.os = os
+  const source = readFileSync(path, 'utf8')
   load(source)
   fake.runnables.main({ rootTag: 1 })
 

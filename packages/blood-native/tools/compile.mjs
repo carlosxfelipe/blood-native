@@ -78,11 +78,11 @@ const WASM_FEATURES = [
   '--enable-reference-types',
 ]
 
-export async function buildWasm(project, name = 'app.wasm') {
+export async function buildWasm(project, name = 'app.wasm', flags = []) {
   const out = join(project.work, name)
   await blood(
     project,
-    ['build', 'bn_host', '--emit', 'cdylib', '--target', 'wasm32-unknown-unknown', '-o', out],
+    ['build', 'bn_host', ...flags, '--emit', 'cdylib', '--target', 'wasm32-unknown-unknown', '-o', out],
     wasmEnvironment(),
   )
   return out
@@ -90,13 +90,14 @@ export async function buildWasm(project, name = 'app.wasm') {
 
 export const scriptFile = (project, release) => join(project.work, release ? 'app.release.js' : 'app.js')
 
-export async function buildScript(project, { hash, release = false }) {
+export async function buildScript(project, { hash, release = false, wasm = false }) {
   const parts = [
     `hash: ${JSON.stringify(hash)}`,
     `engine: ${JSON.stringify(project.options.engine)}`,
     `assets: { ${assets(project)} }`,
   ]
-  if (!release || project.options.engine !== 'native') {
+  if (wasm) parts.push('wasm: true')
+  else if (!release || project.options.engine !== 'native') {
     const body = await translate(project, release)
     parts.push(release ? `open: function () {\n${body}\n}` : `code: ${JSON.stringify(body)}`)
   }
