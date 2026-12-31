@@ -708,7 +708,7 @@ test "an answer grows" {
 | Where | `v.stream` |
 | --- | --- |
 | Browser preview | Works |
-| iPhone and Android, with Expo | Not yet. It ends at once with status 404 |
+| iPhone and Android, with Expo | Uses `expo/fetch`. Tested with a local HTTP server and a substitute transport in Node. Device verification is pending. |
 | [Plasma](STANDALONE-COVERAGE.md) | Not yet. It ends at once with status 404 |
 
 A link can open your app. `blood-native new` gives every app its own word for that, the `scheme` in `app.json`, so `people://person/1` belongs to the app with the scheme `people`. `v.on_link` sends one message for the link that started the app, and one for each link that comes while it is open. Draw it outside of the screens, because a link that comes while nothing listens is lost. A screen is open because you draw it, so the message only has to change the state:

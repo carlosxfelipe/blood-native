@@ -4,7 +4,7 @@ import type { Writer } from '../src/wire'
 import { loadSaved } from '../src/storage'
 import { BOX, composing } from './dom'
 import { pictureSources } from './pictures'
-import { stream } from './stream'
+import { stream } from '../src/stream'
 
 const ANNOUNCED_MS = 10_000
 
@@ -131,7 +131,7 @@ const events: Record<string, Module> = {
 export const services = new Modules({
   name: 'the browser preview',
   builtIn: (module, method) => builtIn[`${module}.${method}`],
-  events: (module, event) => (module === 'http' && event === 'stream' ? stream : undefined),
+  events: (module, event) => (module === 'http' && event === 'stream' ? stream(fetch) : undefined),
   find: (module) => events[module],
 })
 
