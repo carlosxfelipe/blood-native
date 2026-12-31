@@ -21,11 +21,26 @@ mkdir -p "$lib" "$work/.blood-native" "$out/res/raw" "$out/assets"
 standalone/prepare.sh "$work"
 standalone/android/qr.sh "$out"
 cp standalone/android/ZXing-LICENSE.txt "$out/assets/"
-(cd "$out/layout" && blood build layout --release --rt-prefix bnl --emit cdylib --target android-arm64 -o "$lib/liblayout.so")
+compression=-q
+blood_flags=()
+layout="$lib/liblayout.so"
+engine="$lib/libbloodapp.so"
+link=(-O2 -L"$lib" -lbloodapp -llayout)
+if [ "${PLASMA_COMPACT:-0}" = 1 ]; then
+  compression=-9q
+  blood_flags=(--opt z --lto full)
+  link=(-Oz -ffunction-sections -fdata-sections -L"$lib" -lbloodapp -llayout -Wl,--gc-sections,--icf=safe,--version-script=standalone/android/exports.map)
+fi
+(cd "$out/layout" && blood build layout --release ${blood_flags[@]+"${blood_flags[@]}"} --rt-prefix bnl --emit cdylib --target android-arm64 -o "$layout")
 rm -rf "$out/classes"
 mkdir "$out/classes"
-(cd "$work" && blood build bn_host --release --emit cdylib --target android-arm64 -o "$lib/libbloodapp.so")
-"$bin/clang" --target=aarch64-linux-android28 -Ipackages/blood-native/ios -Istandalone/layout -O2 -fPIC -shared -Wl,-z,max-page-size=16384 standalone/android/bridge.c standalone/layout/adapter.c -Wl,--no-undefined -L"$lib" -lbloodapp -llayout -lm -llog -o "$lib/libbloodnative.so"
+(cd "$work" && blood build bn_host --release ${blood_flags[@]+"${blood_flags[@]}"} --emit cdylib --target android-arm64 -o "$engine")
+"$bin/clang" --target=aarch64-linux-android28 -Ipackages/blood-native/ios -Istandalone/layout -fPIC -shared -Wl,-z,max-page-size=16384 standalone/android/bridge.c standalone/layout/adapter.c -Wl,--no-undefined "${link[@]}" -lm -llog -o "$lib/libbloodnative.so"
+if [ "${PLASMA_COMPACT:-0}" = 1 ]; then
+  mkdir -p "$out/symbols"
+  cp "$lib"/*.so "$out/symbols/"
+  "$bin/llvm-strip" --strip-unneeded "$lib"/*.so
+fi
 resources=()
 manifest=standalone/android/AndroidManifest.xml
 if [ -f "$app_dir/plasma.json" ]; then
@@ -52,8 +67,12 @@ fi
 javac --release 11 -classpath "$classpath" -d "$out/classes" "${sources[@]}"
 jar cf "$out/classes.jar" -C "$out/classes" .
 libs+=("$out/classes.jar")
-"$tools/d8" --min-api 28 --lib "$platform" --output "$out/apk" "${libs[@]}"
-(cd "$out/apk" && zip -q -r "$out/unsigned.apk" classes*.dex lib)
+if [ "${PLASMA_COMPACT:-0}" = 1 ] && [ "${PLASMA_MEDIA3:-0}" != 1 ]; then
+  java -cp "$tools/lib/d8.jar" com.android.tools.r8.R8 --release --pg-conf standalone/android/compact.pro --min-api 28 --lib "$platform" --output "$out/apk" "${libs[@]}"
+else
+  "$tools/d8" --min-api 28 --lib "$platform" --output "$out/apk" "${libs[@]}"
+fi
+(cd "$out/apk" && zip "$compression" -r "$out/unsigned.apk" classes*.dex lib)
 "$tools/zipalign" -f 4 "$out/unsigned.apk" "$out/aligned.apk"
 key="$out/debug.keystore"
 if [ ! -f "$key" ]; then

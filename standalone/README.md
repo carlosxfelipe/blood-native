@@ -19,6 +19,20 @@ plasma build android
 
 The doctor checks local tool paths and the Blood version. An iOS build targets an arm64 iPhone and writes `.build/standalone/device/Tour.app`. It needs provisioning and signing before installation. The simulator build writes `.build/standalone/Tour.app`. Android produces a debug-signed arm64 APK at `.build/android/Tour.apk`. These commands leave installed apps alone.
 
+## Smaller builds
+
+Use the compact profile for a release candidate. Keep the standard build for development. Both profiles use the same native controls.
+
+```sh
+plasma build --compact android firstapp
+plasma build --compact ios-sim firstapp
+plasma build --compact ios firstapp
+```
+
+The compact profile optimizes Blood for size with full link-time optimization. Android uses R8 to remove unused QR library code. The Media3 option keeps D8 for its dependency set. iOS uses Swift whole-module optimization and removes unreachable code at link time. Both platforms strip symbols before signing. Save the matching unstripped binaries from the Android build's `symbols/` folder or the iOS build's `Tour-unstripped` file alongside the build.
+
+Run `standalone/tests/compact/run.sh android`, `ios-sim` or `ios` to compare the same counter with and without this profile. The test expects at least a 15% reduction. It checks both APK bytes and unpacked contents on Android, and file bytes inside the app bundle on iOS. Profile your own app before distribution because smaller code can change execution speed.
+
 ## Create an app
 
 ```sh

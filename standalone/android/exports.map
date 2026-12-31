@@ -1,0 +1,4 @@
+{
+    global: Java_dev_bloodnative_tour_*;
+    local: *;
+};
