@@ -75,9 +75,14 @@ const builtIn: Record<string, Method> = {
       box.setAttribute('aria-describedby', body.id)
       box.append(body)
     }
-    const pick = (index: number): void => {
-      removeEventListener('keydown', key, true)
+    const controller = new AbortController()
+    const { signal } = controller
+    const stop = (): void => {
+      controller.abort()
       box.remove()
+    }
+    const pick = (index: number): void => {
+      stop()
       answer(true, index, choices[index][0])
     }
     const leave = (event: Event): void => {
@@ -93,17 +98,18 @@ const builtIn: Record<string, Method> = {
       const button = document.createElement('button')
       button.textContent = label
       button.className = `bn-${style}`
-      button.onclick = () => pick(index)
+      button.addEventListener('click', () => pick(index), { signal })
       box.append(button)
     })
     const live = document.createElement('div')
     live.className = 'bn-live'
     live.setAttribute('aria-live', 'polite')
     box.append(live)
-    box.addEventListener('cancel', leave)
-    addEventListener('keydown', key, true)
+    box.addEventListener('cancel', leave, { signal })
+    addEventListener('keydown', key, { capture: true, signal })
     document.body.append(box)
     box.showModal()
+    return stop
   },
 }
 
