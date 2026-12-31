@@ -19,5 +19,12 @@ mkdir "$scratch/full" "$scratch/minimal"
 cp -R "$artifact" "$scratch/full/"
 cp -R "$fixture/src" "$fixture/plasma.name" "$scratch/minimal/"
 echo '{"kits":[]}' > "$scratch/minimal/plasma.json"
+if [ "$1" = android ]; then
+  cp -R "$scratch/minimal" "$scratch/receivers"
+  echo '{"kits":[],"widget":true,"permissions":{"notifications":"Notify me."}}' > "$scratch/receivers/plasma.json"
+  standalone/plasma build --compact android "$scratch/receivers"
+  python3 "$fixture/entries.py" "$artifact"
+  test -s .build/android/symbols/mapping.txt
+fi
 standalone/plasma build --compact "$1" "$scratch/minimal"
 python3 "$fixture/measure.py" "$scratch/full/${artifact##*/}" "$artifact" --minimal

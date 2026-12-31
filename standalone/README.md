@@ -58,7 +58,7 @@ plasma build --compact ios-sim firstapp
 plasma build --compact ios firstapp
 ```
 
-The compact profile optimizes Blood for size with full link-time optimization. Android uses R8 to remove unused QR library code. The Media3 option keeps D8 for its dependency set. iOS uses Swift whole-module optimization and removes unreachable code at link time. Both platforms strip symbols before signing. Save the matching unstripped binaries from the Android build's `symbols/` folder or the iOS build's `Tour-unstripped` file alongside the build.
+The compact profile optimizes Blood for size with full link-time optimization. On Android, R8 trims unused methods from the host and the QR library. AAPT2 supplies the entry points for the activity and enabled receivers. The build also keeps the native layout callback and saves the R8 line mapping in `symbols/mapping.txt`. The Media3 option keeps D8 for its dependency set. iOS uses Swift whole-module optimization and removes unreachable code at link time. Both platforms strip symbols before signing. Save the matching unstripped binaries from the Android build's `symbols/` folder or the iOS build's `Tour-unstripped` file alongside the build.
 
 Run `standalone/tests/compact/run.sh android`, `ios-sim` or `ios` to compare the same counter with and without this profile. The test expects at least a 15% reduction. It checks both APK bytes and unpacked contents on Android, and file bytes inside the app bundle on iOS. Profile your own app before distribution because smaller code can change execution speed.
 

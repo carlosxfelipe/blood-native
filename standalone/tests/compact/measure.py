@@ -21,7 +21,9 @@ def measure(path, minimal=False):
                 for radio in ('BluetoothLE', 'TagReader', 'Renderer$SystemPlayback'):
                     assert f'Ldev/bloodnative/tour/{radio};'.encode() not in dex, radio
             assert ('assets/ZXing-LICENSE.txt' in names) != minimal
-            assert (b'QRCodeReader;' in dex) != minimal
+            assert (b'Lcom/google/zxing/qrcode/decoder/' in dex) != minimal
+            for entry in ('MainActivity', 'BloodLayout', 'Engine'):
+                assert f'Ldev/bloodnative/tour/{entry};'.encode() in dex, entry
             for component in ('Services', 'Audio', 'Biometrics', 'ImageOps', 'Pickers', 'DeviceServices',
                               'Database', 'Compose', 'Renderer$Film', 'Renderer$Vector', 'LiquidView', 'CameraView'):
                 assert (f'Ldev/bloodnative/tour/{component};'.encode() in dex) != minimal, component
