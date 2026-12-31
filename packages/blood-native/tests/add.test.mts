@@ -182,7 +182,7 @@ test('list and generate all typed Expo recipes together', async (t) => {
   const dir = join(file, '../..')
   cpSync(join(repository, 'blood/native'), join(dir, 'native'), { recursive: true })
   writeFileSync(join(dir, 'screens/package.blood'), 'Package { name: "power", deps: [Dep { name: "native", source: .Path { path: "../native" } }] }')
-  writeFileSync(join(dir, 'workspace.blood'), 'Workspace { members: ["screens", "native"], toolchain: "0.0.28" }')
+  writeFileSync(join(dir, 'workspace.blood'), 'Workspace { members: ["screens", "native"], toolchain: "0.0.29" }')
   for (const [key] of recipes) {
     assert.ok(existsSync(join(dir, 'screens', key + '.blood')), 'Missing binding for ' + key)
   }

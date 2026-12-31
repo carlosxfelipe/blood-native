@@ -34,7 +34,7 @@ chmod +x Studio-Linux-x86_64.AppImage
 ./Studio-Linux-x86_64.AppImage
 ```
 
-Open `src/main.blood` in a [Plasma project](/guide/plasma/). Change a label and save the file. **Check** and **Test** need a Blood workspace and [Blood 0.0.28](https://github.com/anomalyco/blood/releases/tag/v0.0.28) on your PATH. **Verify** also needs Node.js and the `BLOOD_NATIVE` environment variable set to the path of your Blood Native checkout.
+Open `src/main.blood` in a [Plasma project](/guide/plasma/). Change a label and save the file. **Check** and **Test** need a Blood workspace and [Blood 0.0.29](https://github.com/anomalyco/blood/releases/tag/v0.0.29) on your PATH. **Verify** also needs Node.js and the `BLOOD_NATIVE` environment variable set to the path of your Blood Native checkout.
 
 The Windows and Linux editor includes a project sidebar, syntax highlighting, Find and a starter screen designer. The Linux AppImage was tested on Ubuntu 24.04 with `--appimage-extract-and-run`. Choose **Compact** and **Text 200%** in the designer to see how labels wrap. The amber line marks the scroll boundary in the mockup. For a native preview, install Android SDK platform-tools and start an emulator. Press **Ctrl+D**, choose the emulator and click **Preview**. **Logcat** shows the last 500 entries across apps on that emulator. Filter by severity or text before sharing logs and remove private information.
 

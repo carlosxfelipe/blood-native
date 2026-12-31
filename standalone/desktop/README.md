@@ -4,7 +4,7 @@ Run the same Blood app on macOS, Windows and Linux. Blood handles state and even
 
 ## Run from the repository root
 
-Install Blood 0.0.28 and Python 3.13 with Tk. Check that `blood --version` works and `python -m tkinter` opens a window. On Windows install LLVM and Visual Studio Build Tools with the C++ workload and Windows SDK. On Linux install clang and the Tk package for your Python version, and use a graphical session. On macOS install Xcode command line tools and a Tk-enabled Python.
+Install Blood 0.0.29 and Python 3.13 with Tk. Check that `blood --version` works and `python -m tkinter` opens a window. On Windows install LLVM and Visual Studio Build Tools with the C++ workload and Windows SDK. On Linux install clang and the Tk package for your Python version, and use a graphical session. On macOS install Xcode command line tools and a Tk-enabled Python.
 
 ```sh
 python standalone/desktop/build.py examples/counter

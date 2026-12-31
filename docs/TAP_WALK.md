@@ -77,7 +77,7 @@ Use the same initial state, environment and recording wrapper on replay. The act
 
 The two export formats serve different purposes. Keep `saved` for Blood's `replay_taps`. For the [replay CLI](REPLAY.md), use `trace`, which includes the platform and a visible text expectation. The example sets the expected count to zero to reproduce the frozen counter rule. A nonzero result is deliberate here. Use synthetic view keys and text, and review a trace before sharing it.
 
-From the repository root, try the Android trace produced by the example with Blood 0.0.28.
+From the repository root, try the Android trace produced by the example with Blood 0.0.29.
 
 ```sh
 printf '%s\n' '{"version":1,"steps":[["tap","screen/buttons/more"]],"platform":"Android","expect":["screen/count","0"]}' \
