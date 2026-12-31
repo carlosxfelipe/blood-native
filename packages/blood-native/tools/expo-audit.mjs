@@ -1,6 +1,7 @@
-import { readFileSync } from 'node:fs'
+import { lstatSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { listBindings } from './add.mjs'
+import { sameSource } from './module.mjs'
+import { describeBinding, listBindings } from './add.mjs'
 
 export function auditExpo(project) {
   const manifest = JSON.parse(readFileSync(join(project, 'package.json'), 'utf8'))
@@ -28,4 +29,17 @@ export function printAudit(report, say) {
       say('  blood-native add ' + name + '  (' + bindings.map(binding => binding.as).join(', ') + ')')
     }
   }
+}
+
+export function checkBindings(project, names) {
+  const manifest = JSON.parse(readFileSync(join(project, 'package.json'), 'utf8'))
+  return Array.from(new Set(names), name => {
+    const { file, label, source, dependency } = describeBinding(name, project)
+    const declared = Boolean(manifest.dependencies?.[dependency] || manifest.optionalDependencies?.[dependency])
+    const stat = lstatSync(file, { throwIfNoEntry: false })
+    let status = 'missing'
+    if (stat && !stat.isFile()) status = 'not a regular file'
+    else if (stat) status = sameSource(readFileSync(file, 'utf8'), source) ? 'current' : 'different'
+    return { name, file: label, dependency, declared, status }
+  })
 }

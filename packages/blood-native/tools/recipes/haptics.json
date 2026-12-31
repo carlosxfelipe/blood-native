@@ -1,0 +1,8 @@
+{
+  "module": "ExpoHaptics",
+  "bindings": [
+    {"method": "selectionAsync", "as": "haptic_selection", "returns": "void"},
+    {"method": "impactAsync", "as": "haptic_impact", "args": ["HapticImpact"], "returns": "void"},
+    {"method": "notificationAsync", "as": "haptic_notification", "args": ["HapticNotice"], "returns": "void"}
+  ]
+}

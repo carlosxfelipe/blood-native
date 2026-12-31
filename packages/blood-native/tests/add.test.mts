@@ -164,7 +164,7 @@ test('list and generate all typed Expo recipes together', async (t) => {
   const list = spawnSync(process.execPath, [cli, 'add', '--list'], { encoding: 'utf8' })
   assert.equal(list.status, 0, list.stderr)
   const recipes = list.stdout.trim().split('\n').map(line => line.trim().split(/\s+/))
-  assert.equal(new Set(recipes.map(([key]) => key)).size, 35)
+  assert.equal(new Set(recipes.map(([key]) => key)).size, 36)
   for (const [key, dependency] of recipes) {
     const result = add(key)
     assert.equal(result.status, 0, result.stderr)
@@ -332,6 +332,55 @@ test "stop a walk, release its tag and unsubscribe both sensors" {
         t.tap("stop")
         assert t.called("ExpoKeepAwake", "deactivate") == "[\"walk\"]"
         assert t.screen.subscriptions.len() == 0
+    }
+}
+`)
+  writeFileSync(join(dir, 'screens/haptics_tests.blood'), String.raw`namespace power
+
+struct Feedback { phase: str = "ready" }
+
+@derive(Eq)
+enum FeedbackMsg { Tap, Selected(HapticSelectionResult), Impact(HapticImpactResult), Notice(HapticNotificationResult) }
+
+priv fn receive_feedback(mut s: Feedback, move msg: FeedbackMsg, mut _: native.Cmds<FeedbackMsg>) {
+    s.phase = match move msg {
+        .Tap => "select"
+        .Selected(r) => if r is .Ok { "impact" } else { "ready" }
+        .Impact(r) => if r is .Ok { "notice" } else { "ready" }
+        .Notice(r) => if r is .Ok { "done" } else { "ready" }
+    }
+}
+
+priv fn draw_feedback(s: Feedback, mut v: native.View<FeedbackMsg>) {
+    if s.phase == "select" {
+        haptic_selection(mut v, "choose") { move r => .Selected(move r) }
+    } else if s.phase == "impact" {
+        haptic_impact(mut v, "impact", .rigid) { move r => .Impact(move r) }
+    } else if s.phase == "notice" {
+        haptic_notification(mut v, "notice", .warning) { move r => .Notice(move r) }
+    }
+    v.button("tap", "Try", .Tap, native.Style {})
+    v.text("phase", s.phase, native.Style {})
+}
+
+test "haptics start on a tap, recover from a missing module and encode native style names" {
+    assert std.json.encode(HapticNotice.error) == "\"error\""
+    assert std.json.encode(HapticImpact.soft) == "\"soft\""
+    for platform in [native.Platform.Ios, .Android] {
+        let t = native.Test.open_in<Feedback, FeedbackMsg>(Feedback {}, native.Env { platform }, draw_feedback, receive_feedback)
+        assert t.called("ExpoHaptics", "selectionAsync") == ""
+        t.tap("tap")
+        assert t.called("ExpoHaptics", "selectionAsync") == "[]"
+        t.reply("ExpoHaptics", 404, "unavailable")
+        assert t.text("phase") == "ready"
+        assert t.called("ExpoHaptics", "impactAsync") == ""
+        t.tap("tap")
+        t.reply("ExpoHaptics", 200, "null")
+        assert t.called("ExpoHaptics", "impactAsync") == "[\"rigid\"]"
+        t.reply("ExpoHaptics", 200, "null")
+        assert t.called("ExpoHaptics", "notificationAsync") == "[\"warning\"]"
+        t.reply("ExpoHaptics", 200, "null")
+        assert t.text("phase") == "done"
     }
 }
 `)

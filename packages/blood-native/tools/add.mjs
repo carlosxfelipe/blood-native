@@ -47,6 +47,11 @@ const recipes = new Map([
   ]],
   ['notification-dismiss', ['expo-notifications']],
   ['keep-awake-tags', ['expo-keep-awake']],
+  ['haptics', [
+    'expo-haptics',
+    'enum HapticImpact { light, medium, heavy, soft, rigid }',
+    'enum HapticNotice { success, warning, error }',
+  ]],
   ['pedometer', [
     'expo-sensors',
     'PedometerAccess { pub status: str, pub granted: bool, pub canAskAgain: bool }',
@@ -63,7 +68,7 @@ export function listBindings() {
   return Array.from(recipes, ([name, [dependency]]) => ({ name, dependency }))
 }
 
-export function addBinding(key, folder, dryRun, say) {
+export function describeBinding(key, folder) {
   if (!recipes.has(key)) throw new Error('Usage: blood-native add <name>. Run blood-native add --list to see available bindings.')
   const [dependency, ...records] = recipes.get(key)
   const root = realpathSync(folder)
@@ -73,10 +78,18 @@ export function addBinding(key, folder, dryRun, say) {
   if (path === '..' || path.startsWith('..' + sep) || isAbsolute(path)) throw new Error('The source folder must be inside the app.')
   const name = /name:\s*"([^"]+)"/.exec(readFileSync(join(dir, 'package.blood'), 'utf8'))?.[1] ?? 'app'
   const contract = JSON.parse(readFileSync(new URL('./recipes/' + key + '.json', import.meta.url), 'utf8'))
-  const declarations = records.map(record => '\n@derive(Eq, std.Json)\npub struct ' + record + '\n')
+  const declarations = records.map(record => {
+    const declaration = record.startsWith('enum ') ? record : 'struct ' + record
+    return '\n@derive(Eq, std.Json)\npub ' + declaration + '\n'
+  })
   const source = generateModule({ ...contract, namespace: name }) + declarations.join('')
   const file = join(dir, key + '.blood')
   const label = relative(root, file)
+  return { root, app, dir, name, contract, source, file, label, dependency }
+}
+
+export function addBinding(key, folder, dryRun, say) {
+  const { root, app, dir, name, contract, source, file, label, dependency } = describeBinding(key, folder)
   const check = () => {
     const existing = lstatSync(file, { throwIfNoEntry: false })
     if (existing && (!existing.isFile() || !sameSource(readFileSync(file, 'utf8'), source))) {

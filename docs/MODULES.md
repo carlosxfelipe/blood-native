@@ -8,6 +8,8 @@ Run `npx blood-native add --list` to see the recipe names and npm packages. Try 
 
 Run `npx blood-native expo-audit` to match direct `expo-*` entries in `dependencies` and `optionalDependencies` to recipes and see which packages have no recipe. Add `--json` for scripts. The command reads only `package.json`. It cannot verify runtime compatibility.
 
+In CI, run `npx blood-native expo-audit --check camera network` with the recipes you generate. The check exits with code 1 if a dependency is undeclared or a selected file is missing, different or a symlink. It leaves edits alone. Add `--json` to see each file and dependency status. This checks source files and declarations without installing packages or opening a simulator.
+
 | Recipe | Supported operations |
 | --- | --- |
 | battery, network | Battery level and connectivity, with change events |
@@ -27,13 +29,26 @@ Run `npx blood-native expo-audit` to match direct `expo-*` entries in `dependenc
 | notification-schedule, notification-dismiss | Schedule an interval reminder, cancel a pending one or dismiss a delivered one by ID |
 | pedometer, device-motion | Check availability and permissions, request access, listen for steps or device orientation |
 | keep-awake-tags | Keep the screen awake and release it by tag |
+| haptics | Trigger selection, impact or notification feedback and handle completion |
 | badge | Read and set the app badge count |
 | splash-screen | Hide the splash screen |
 | display-brightness | Set brightness from 0 to 1 |
 | orientation-lock | Apply an Expo orientation lock by its numeric value |
 | review-prompt | Ask the store to show its review prompt |
 
-A capability check never grants permission. Test the actual interaction on a device. The compiler test generates all 35 recipes together. It does not exercise every native package on a phone.
+A capability check never grants permission. Test the actual interaction on a device. The compiler test generates all 36 recipes together. It does not exercise every native package on a phone.
+
+## Haptic feedback
+
+Run `npx blood-native add haptics`. Use `cmds.haptic(.Success)` for simple feedback. For a completion message or a soft or rigid impact, start one of these calls in `draw` after a tap and remove it when the answer arrives.
+
+| Call | Argument after the key |
+| --- | --- |
+| `haptic_selection` | None |
+| `haptic_impact` | `.light`, `.medium`, `.heavy`, `.soft` or `.rigid` |
+| `haptic_notification` | `.success`, `.warning` or `.error` |
+
+The lowercase enum cases match the native strings in `expo-haptics` 58.0.8. An `.Ok` result means the module finished the call. A device can suppress vibration, so keep a visible cue and test on hardware.
 
 ## Handle permissions
 
