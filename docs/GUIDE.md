@@ -587,6 +587,15 @@ To check larger phone text in the browser, open the preview with `?inspect` and 
 
 If a request works on a phone but the browser preview says `Failed to fetch`, check the browser console for a CORS error. The browser can read a response from another origin only if the server allows it. If you control the server, configure it to allow the preview's origin with `Access-Control-Allow-Origin`. You can also try the request on a phone or in a simulator.
 
+With a server on your computer, `127.0.0.1` and `localhost` mean the device that sends the request. The browser preview runs on your computer, so it reaches a server there. A phone sends the request to itself, so it fails. Change the address in `native.Request { url: ... }`, or forward the port:
+
+- **Android over USB:** run `adb reverse tcp:3000 tcp:3000` and keep `127.0.0.1` in the app.
+- **Wi-Fi:** use your computer's network address, such as `http://192.168.1.20:3000`, and make the server listen on the network, not only on `127.0.0.1`. Anyone on that network can then reach it.
+
+These addresses use plain `http://`, which works in Expo Go. A Plasma Android app blocks plain HTTP by default, so give the server an `https://` address there.
+
+For a working app and server, both in Blood, see the [notes example with a Blust API](https://github.com/amragaey/blust/tree/main/integrations/blood-native). Blust is a separate project.
+
 Things that just happen are commands. `on` gives them to `cmds`:
 
 ```blood
