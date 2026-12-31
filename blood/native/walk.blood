@@ -1,0 +1,67 @@
+namespace native
+
+@derive(Eq)
+pub struct TapWalk {
+    pub recording: Recorder = Recorder {}
+    pub problem: str = ""
+    pub explored: u64 = 0
+    pub probes: u64 = 0
+    pub limited: bool = false
+}
+
+priv fn walk_problem<S: std.Storable, Msg: std.Clone + std.Storable>(
+    t: Test<S, Msg>, check: fn(Test<S, Msg>) -> str,
+) -> str {
+    let issue = t.structure_error()
+    if !issue.is_empty() { return move issue }
+    if !t.press_problem.is_empty() { return t.press_problem.clone() }
+    check(t)
+}
+
+pub fn walk_taps<S: std.Storable, Msg: std.Clone + std.Storable>(
+    initial: fn() -> S, draw: fn(S, mut View<Msg>) -> (), on: fn(mut S, move Msg, mut Cmds<Msg>) -> (),
+    env: Env, seed: u64, limit: u64, check: fn(Test<S, Msg>) -> str,
+) -> TapWalk {
+    let rng = std.rand.seeded(seed)
+    let t = Test.inspect_in<S, Msg>(initial(), env, draw, on)
+    let result = TapWalk { problem: walk_problem(t, check) }
+    let paths: Vec<str> = []
+    while result.problem.is_empty() && paths.len() < std.num.min(limit, 64) {
+        let choices = t.taps()
+        if choices.is_empty() { break }
+        let path = choices[rng.below(choices.len())].clone()
+        t.tap(path)
+        paths.push(move path)
+        result.problem = walk_problem(t, check)
+    }
+    result.explored = paths.len()
+    if !result.problem.is_empty() {
+        let width = paths.len()
+        let start = 0u64
+        while width > 0 {
+            if start + width > paths.len() {
+                width /= 2
+                start = 0
+                continue
+            }
+            if result.probes == 128 { result.limited = true; break }
+            result.probes += 1
+            let candidate = Test.inspect_in<S, Msg>(initial(), env, draw, on)
+            let kept: Vec<str> = []
+            let issue = walk_problem(candidate, check)
+            for i in 0..paths.len() {
+                if i >= start && i < start + width { continue }
+                if !issue.is_empty() || !candidate.taps().contains(paths[i]) { break }
+                candidate.tap(paths[i])
+                kept.push(paths[i].clone())
+                issue = walk_problem(candidate, check)
+            }
+            if issue == result.problem {
+                paths = move kept
+                start = 0
+            } else { start += width }
+        }
+    }
+    for path in paths { assert result.recording.record(.Tap(path.clone())) }
+    move result
+}
