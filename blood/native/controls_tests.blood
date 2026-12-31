@@ -562,18 +562,12 @@ test "a long list only holds the rows you can see" {
 
 priv fn draw_long(_: Form, mut v: View<FormMsg>) { v.list("rows", 1000, 50.0, Style {}) { v, i => v.text("t", "$i", Style {}) } }
 
-priv fn rows_drawn(t: Test<Form, FormMsg>) -> u64 {
-    let drawn: u64 = 0
-    for i in 0..1000 { if t.has("rows/$i") { drawn += 1 } }
-    drawn
-}
-
 test "a scroll keeps the size of the phone" {
     let t = Test.open_in<Form, FormMsg>(Form {}, Env { width: 320.0, height: 480.0 }, draw_long, on_form)
-    assert rows_drawn(t) == 11
+    assert t.drawn_rows("rows") == 11
     t.scroll_to("rows", 10_000.0)
     assert t.has("rows/200")
-    assert rows_drawn(t) == 18
+    assert t.drawn_rows("rows") == 18
 }
 
 @derive(Eq)
@@ -601,7 +595,9 @@ priv fn on_jumps(mut s: Long, move msg: LongMsg, mut cmds: Cmds<LongMsg>) {
 test "a far jump draws its rows before the phone scrolls" {
     for platform in [Platform.Ios, .Android] {
         let t = Test.open_in<Long, LongMsg>(Long {}, Env { platform }, draw_jumps, on_jumps)
+        let initial = t.drawn_rows("rows")
         t.tap("far")
+        assert t.drawn_rows("rows") > initial && t.drawn_rows("rows") < 90
         assert t.has("rows/0") && !t.has("rows/2500")
         for i in 4980..5016 { assert t.has("rows/$i") }
         assert t.screen.commands.len() == 2
@@ -613,6 +609,7 @@ test "a far jump draws its rows before the phone scrolls" {
         assert t.screen.commits == commits
         t.scroll_to("rows", 250_000.0)
         assert !t.has("rows/0") && t.has("rows/4998")
+        assert t.drawn_rows("rows") < 40
         t.tap("last")
         assert t.has("rows/19999")
         assert t.screen.commands.len() == if platform is .Android { 2 } else { 4 }
