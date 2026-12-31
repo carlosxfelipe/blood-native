@@ -703,7 +703,7 @@ test "an answer grows" {
 
 - `p.text` is the new part only, and never holds half a character. The last message has `p.done`, with `p.ok` and `p.status` like a reply. If it failed, its `p.text` says why, and what came before is still yours.
 - When you stop drawing it, the request is stopped and its answer sends nothing more. Coming back sends a new request, which starts from the beginning, so empty the answer when you open the screen.
-- The parts are cut where the network cuts them. A server that sends events (`data: ..`) can have one event in two parts.
+- The parts are cut where the network cuts them. For server-sent events, keep a fresh `native.EventReader {}` in state for each request. Pass each chunk to `reader.read(p.text)` and loop over the returned events. Each has `name` and `data`. A blank line finishes an event. Multiple data fields join with a newline. The reader ignores comments, IDs and retry hints.
 
 In tests, `t.stream` and `t.end_stream` target the first active HTTP stream. End that stream before sending parts to the next one.
 

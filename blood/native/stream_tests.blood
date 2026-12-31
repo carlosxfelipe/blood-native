@@ -92,3 +92,27 @@ test "a simulated part goes to the same single request as its end" {
     t.end_stream(200, "")
     assert t.app.state.answer == "onetwo" && t.app.state.ends == 2
 }
+
+test "events come whole, however the text is cut" {
+    let text = ": hi\r\nevent: word\r\ndata: one\r\ndata:two\r\n\r\ndata\n\nid: 7\n\ndata: x\u{e9}\n\ndata: open"
+    let whole = EventReader {}
+    let want = whole.read(text)
+    assert want == [ServerEvent { name: "word", data: "one\ntwo" }, ServerEvent {}, ServerEvent { data: "x\u{e9}" }]
+    let r = EventReader {}
+    let got: Vec<ServerEvent> = []
+    let from: u64 = 0
+    for i in 1..text.len() + 1 {
+        if i < text.len() && text.byte(i) >= 128 && text.byte(i) < 192 { continue }
+        for e in r.read(text[from..i]) { got.push(e.clone()) }
+        from = i
+    }
+    assert got == want
+    assert r.read("\n\n") == [ServerEvent { data: "open" }]
+}
+
+test "a bare data field, a split CRLF and a final CR each work" {
+    let reader = EventReader {}
+    assert reader.read("event: hello\rdata\r\r") == [ServerEvent { name: "hello" }]
+    assert reader.read("\ndata: one\r").is_empty()
+    assert reader.read("\ndata: two\r\r") == [ServerEvent { data: "one\ntwo" }]
+}
