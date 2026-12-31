@@ -663,8 +663,8 @@ pub fn Test.back<S: std.Storable, Msg: std.Clone + std.Storable>(mut t: Test<S, 
 }
 
 pub fn Test.drawn_rows<S: std.Storable, Msg: std.Clone + std.Storable>(t: Test<S, Msg>, path: str) -> u64 {
-    let at = t.app.view.scroll_at(Id.of(path))
-    if at == t.app.view.scrolls.len() || t.app.view.scrolls[at].count == 0 { return 0 }
+    let node = t.app.view.tree.find(Id.of(path))
+    if node == NONE || t.app.view.tree.nodes[node.to_u64()].flags & (F_LIST | F_FEED) == 0 { return 0 }
     let content = t.app.view.tree.find(Id.of("$path/~content"))
     if content == NONE { return 0 }
     let end = t.app.view.tree.nodes[content.to_u64()].end.to_u64()

@@ -523,3 +523,22 @@ test "drawn rows count each window separately and skip nested content" {
         assert t.drawn_rows("panel/fixed/2") == 0
     }
 }
+
+priv fn draw_replaced(s: WindowState, mut v: View<WindowMsg>) {
+    if s.count == 4 {
+        v.scroll_with("rows", Style {}, ScrollOptions { adjust_insets: true }) { v =>
+            v.text("body", "Plain content", Style {})
+        }
+    } else {
+        v.list("rows", 2, 50.0, Style {}) { v, i => v.text("item", "$i", Style {}) }
+    }
+}
+
+test "a plain scroll replacing a list has no drawn rows" {
+    for platform in [Platform.Ios, .Android] {
+        let t = Test.open_in<WindowState, WindowMsg>(WindowState {}, Env { platform }, draw_replaced, on_window)
+        assert t.drawn_rows("rows") == 2
+        t.tell(.Shrink)
+        assert t.drawn_rows("rows") == 0
+    }
+}

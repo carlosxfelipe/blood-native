@@ -60,6 +60,10 @@ test('expo audit checks selected bindings without installing or overwriting them
   const generated = readFileSync(file, 'utf8')
   writeFileSync(file, generated.replaceAll('\n', '\r\n'))
   assert.equal(run('--check', 'camera').status, 0)
+  for (const field of ['dependencies', 'optionalDependencies']) {
+    writeFileSync(manifest, JSON.stringify({ ...config, dependencies: {}, [field]: { 'expo-camera': '' } }))
+    assert.equal(run('--check', 'camera').status, 0)
+  }
   writeFileSync(manifest, JSON.stringify({ ...config, dependencies: {} }))
   assert.equal(run('--check', 'camera').status, 1)
   writeFileSync(manifest, JSON.stringify(config))

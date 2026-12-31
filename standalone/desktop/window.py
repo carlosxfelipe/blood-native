@@ -1,3 +1,4 @@
+import json
 import sys
 import tkinter as tk
 from pathlib import Path
@@ -62,9 +63,13 @@ class Window:
         if self.runtime.dialogs:
             token = next(iter(self.runtime.dialogs))
             method, args = self.runtime.dialogs[token]
+            try:
+                arguments = json.loads(args)
+            except (ValueError, RecursionError):
+                arguments = None
             if method not in ("openFile", "saveFile", "chooseFolder"):
                 status, path = 404, "Unknown desktop dialog"
-            elif args.strip() != "[]":
+            elif arguments != []:
                 status, path = 400, "Expected no arguments"
             else:
                 try:
@@ -232,7 +237,10 @@ class Window:
     def render(self):
         self.pending = None
         self.runtime.dirty = False
-        focused = self.root.focus_get() or self.root.focus_lastfor()
+        try:
+            focused = self.root.focus_get() or self.root.focus_lastfor()
+        except KeyError:
+            focused = None
         key = next((i for i, w in self.widgets.items() if focused is w), None)
         cursor = focused.index("insert") if isinstance(focused, tk.Entry) else None
         selection = None
