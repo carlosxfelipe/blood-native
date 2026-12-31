@@ -1,0 +1,7 @@
+{
+  "module": "ExpoKeepAwake",
+  "bindings": [
+    {"method": "activate", "as": "activate_keep_awake", "args": ["str"], "returns": "void"},
+    {"method": "deactivate", "as": "deactivate_keep_awake", "args": ["str"], "returns": "void"}
+  ]
+}

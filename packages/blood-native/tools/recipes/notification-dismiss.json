@@ -1,0 +1,6 @@
+{
+  "module": "ExpoNotificationPresenter",
+  "bindings": [
+    {"method": "dismissNotificationAsync", "as": "dismiss_notification", "args": ["str"], "returns": "void"}
+  ]
+}

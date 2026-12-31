@@ -6,6 +6,8 @@ Turn the methods and events your app uses into Blood functions. The compiler che
 
 Run `npx blood-native add --list` to see the recipe names and npm packages. Try `npx blood-native add gyroscope --dry-run`, then remove the flag to install and generate the file. The CLI leaves edited bindings alone. Each recipe exposes specific native methods. Check the [contracts](../packages/blood-native/tools/recipes) for the exact calls and result types.
 
+Run `npx blood-native expo-audit` to match direct `expo-*` entries in `dependencies` and `optionalDependencies` to recipes and see which packages have no recipe. Add `--json` for scripts. The command reads only `package.json`. It cannot verify runtime compatibility.
+
 | Recipe | Supported operations |
 | --- | --- |
 | battery, network | Battery level and connectivity, with change events |
@@ -21,20 +23,29 @@ Run `npx blood-native add --list` to see the recipe names and npm packages. Try 
 | calendar, contacts | Check and request calendar or contact access |
 | image-picker | Check and request camera and media library access. Pass false for read access or true for write only |
 | location-permissions | Check and request foreground or background access |
-| notification-permissions | Check notification access |
+| notification-permissions, notification-request | Check and request notification access |
+| notification-schedule, notification-dismiss | Schedule an interval reminder, cancel a pending one or dismiss a delivered one by ID |
+| pedometer, device-motion | Check availability and permissions, request access, listen for steps or device orientation |
+| keep-awake-tags | Keep the screen awake and release it by tag |
 | badge | Read and set the app badge count |
 | splash-screen | Hide the splash screen |
 | display-brightness | Set brightness from 0 to 1 |
 | orientation-lock | Apply an Expo orientation lock by its numeric value |
 | review-prompt | Ask the store to show its review prompt |
 
-A capability check never grants permission. Test the actual interaction on a device. The compiler test generates all 29 recipes together. It does not exercise every native package on a phone.
+A capability check never grants permission. Test the actual interaction on a device. The compiler test generates all 35 recipes together. It does not exercise every native package on a phone.
 
 ## Handle permissions
 
 Configure [Expo permissions](https://docs.expo.dev/guides/permissions/) and rebuild the app before requesting access. Installing a binding does not set usage descriptions. Use `get_camera_permission` to check first. Call `request_camera_permission` only after a user chooses a camera feature. A successful call can return a denial. Read `granted` and `canAskAgain` before deciding whether to offer another request or direct the user to Settings. Ask for foreground location before background access.
 
 A completed review request does not guarantee that the store showed a prompt. Run actions once per user intent and handle missing modules and failed calls.
+
+## Local reminders
+
+Use `request_notifications_permission` with `NotificationOptions {}` for alerts. Set `allowBadge` or `allowSound` to true if needed. On iOS leaving all three false asks for the system defaults. On Android configure a notification channel before requesting permission.
+
+After access is granted, pass a unique ID, `ReminderContent { title: "Tea", body: "Ready?" }` and `ReminderInterval { seconds: 120 }` to `schedule_notification`. Use a positive interval and keep the default `type`. For repeating reminders set `repeats` to true and use at least 60 seconds. Save the returned ID. Use `cancel_scheduled_notification` for a pending reminder and `dismiss_notification` for one already delivered. Scheduling does not guarantee a visible foreground alert.
 
 ## Add battery support
 
@@ -54,6 +65,8 @@ Battery is the first built-in package. For other modules, [write a contract](#wr
 Thanks to [Venule’s library installer](https://github.com/samar-58/venule/blob/d8afc055c9406637b480e7125943c72d31ba0b18/tools/cli/src/libraries.ts#L393) for the idea of protecting local edits and [Bone Native’s feature selection](https://github.com/tuancookiez-hub/bone-native/blob/5835911f503a6eb320366f8878659f6c2e7d33bf/tools/features.py) for the optional dependency model.
 
 ## Network and motion
+
+Check sensor availability and permission before listening. `pedometer_changes` reports steps during a subscription. `device_motion_changes` reports orientation in degrees. Remove the listeners when the session ends. If you used `activate_keep_awake`, call `deactivate_keep_awake` with the same tag before leaving the screen. Removing a completed call does not release its tag.
 
 Run `npx blood-native add network` to install `expo-network`. Ask for `network_state` when the screen opens and listen with `network_changes`. Both return a `NetworkReading` on success. Its `isConnected` flag tells you whether the phone has a connection. A connected phone can still fail to reach your server. Keep a retry action and handle failed requests.
 

@@ -1,0 +1,6 @@
+{
+  "module": "ExpoNotificationPermissionsModule",
+  "bindings": [
+    {"method": "requestPermissionsAsync", "as": "request_notifications_permission", "args": ["NotificationOptions"], "returns": "NotificationAccess"}
+  ]
+}

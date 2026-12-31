@@ -1,0 +1,7 @@
+{
+  "module": "ExpoNotificationScheduler",
+  "bindings": [
+    {"method": "scheduleNotificationAsync", "as": "schedule_notification", "args": ["str", "ReminderContent", "ReminderInterval"], "returns": "str"},
+    {"method": "cancelScheduledNotificationAsync", "as": "cancel_scheduled_notification", "args": ["str"], "returns": "void"}
+  ]
+}
