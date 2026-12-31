@@ -62,13 +62,13 @@ final class Renderer {
 
     void foreground(boolean active) {
         foreground = active;
-        for (View view : views.values()) if (view instanceof Film) ((Film)view).updatePlayback();
+        for (View view : views.values()) if (Kits.FILMVIEW && view instanceof Film) ((Film)view).updatePlayback();
     }
 
     void stopMedia() {
         for (View view : views.values()) {
-            if (view instanceof CameraView) ((CameraView) view).close();
-            if (view instanceof Film) {
+            if (Kits.CAMERA && view instanceof CameraView) ((CameraView) view).close();
+            if (Kits.FILMVIEW && view instanceof Film) {
                 Film film = (Film) view;
                 film.setSurfaceTextureListener(null);
                 film.release();
@@ -143,7 +143,7 @@ final class Renderer {
                     if (animate) ((HorizontalScrollView)v).smoothScrollTo(x,y); else v.scrollTo(x,y);
                 }
                 break;
-            default: if (v instanceof Film) ((Film)v).command(name,args);
+            default: if (Kits.FILMVIEW && v instanceof Film) ((Film)v).command(name,args);
         }
     }
 
@@ -239,11 +239,20 @@ final class Renderer {
         };
     }
 
+    private static final Object MISSING_KIT = new Object();
+
+    private View missingKit(Context context, String name) {
+        TextView label = new TextView(context);
+        label.setTag(MISSING_KIT);
+        label.setText("Enable " + name + " in plasma.json");
+        return label;
+    }
+
     private View create(Node n) {
         Context context = root.getContext();
         View view;
         switch(n.kind) {
-            case "RNSVGSvgViewAndroid": view = new Vector(context,n); break;
+            case "RNSVGSvgViewAndroid": view = Kits.VECTORVIEW ? new Vector(context,n) : missingKit(context,"vector"); break;
             case "Paragraph": view = new TextView(context); break;
             case "AndroidTextInput": return new Field(n);
             case "AndroidSwitch":
@@ -251,9 +260,9 @@ final class Renderer {
                 control.setOnCheckedChangeListener((v,on) -> send(n,"topChange","value",on));
                 return control;
             case "AndroidProgressBar": return new ProgressBar(context);
-            case "ExpoVideo": return new Film(n);
-            case "ExpoCamera": return new CameraView(context);
-            case "RNCWebView": return new LiquidView(context);
+            case "ExpoVideo": return Kits.FILMVIEW ? new Film(n) : missingKit(context,"video");
+            case "ExpoCamera": return Kits.CAMERA ? new CameraView(context) : missingKit(context,"camera");
+            case "RNCWebView": return Kits.LIQUIDVIEW ? new LiquidView(context) : missingKit(context,"liquid");
             case "ScrollView": case "AndroidHorizontalScrollView":
                 FrameLayout scroll = scrollView(context,n);
                 scroll.setOnScrollChangeListener((v,x,y,oldX,oldY) -> {
@@ -329,7 +338,7 @@ final class Renderer {
             bg.setCornerRadii(radii);
             v.setBackground(bg);
         } else if (!(v instanceof Switch)) v.setBackground(null);
-        if (v instanceof Vector) v.invalidate();
+        if (Kits.VECTORVIEW && v instanceof Vector) v.invalidate();
         if (v instanceof TextView && !(v instanceof Switch)) {
             TextView text = (TextView)v;
             text.setIncludeFontPadding(false);
@@ -359,7 +368,7 @@ final class Renderer {
                 int limit = num(n,"maxLength",0);
                 field.setFilters(limit > 0 ? new InputFilter[]{new InputFilter.LengthFilter(limit)} : new InputFilter[0]);
             } else {
-                String label = contents(n);
+                String label = text.getTag() == MISSING_KIT ? text.getText().toString() : contents(n);
                 if(!label.contentEquals(text.getText())) text.setText(label);
                 int lines = num(n,"numberOfLines",0);
                 text.setMaxLines(lines == 0 ? Integer.MAX_VALUE : lines);
@@ -377,11 +386,11 @@ final class Renderer {
             toggle.setTrackTintList(android.content.res.ColorStateList.valueOf(num(n,"trackTintColor",0xff777777)));
             toggle.setThumbTintList(android.content.res.ColorStateList.valueOf(num(n,"thumbTintColor",Color.WHITE)));
             BloodLayout.measure(box,v);
-        } else if (v instanceof CameraView) {
+        } else if (Kits.CAMERA && v instanceof CameraView) {
             ((CameraView)v).failure = () -> send(n,"topMountError");
             ((CameraView)v).onCode = code -> send(n,"topBarcodeScanned","type","qr","data",code);
             ((CameraView)v).configure(str(n,"facing"),Boolean.TRUE.equals(props.get("barcodeScannerEnabled")));
-        } else if (v instanceof Film) {
+        } else if (Kits.FILMVIEW && v instanceof Film) {
             ((Film)v).load(str(n,"player"));
         } else if (v instanceof ScrollView || v instanceof HorizontalScrollView) {
             v.setVerticalScrollBarEnabled(!Boolean.FALSE.equals(props.get("showsVerticalScrollIndicator")));
@@ -678,7 +687,7 @@ final class Renderer {
 
     private void discard(int id) {
         View view = views.remove(id);
-        if (view instanceof Film) ((Film)view).release();
+        if (Kits.FILMVIEW && view instanceof Film) ((Film)view).release();
         if (view.getParent() != null) ((ViewGroup)view.getParent()).removeView(view);
         live.remove(id);
         frames.remove(id);
@@ -788,6 +797,7 @@ final class Renderer {
     }
 
     private static Playback playback() throws ReflectiveOperationException {
+        if (!Kits.FILMVIEW) throw new IllegalStateException("Video kit disabled");
         try {
             return Class.forName("dev.bloodnative.tour.Media3Playback").asSubclass(Playback.class)
                 .getDeclaredConstructor().newInstance();

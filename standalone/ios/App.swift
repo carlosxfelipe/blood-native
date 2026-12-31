@@ -86,15 +86,42 @@ final class TourController: UIViewController {
         super.viewDidLoad()
         engine.setFramesActive(false)
         view.backgroundColor = .black
+        #if !WITHOUT_Services
         modules.installServices()
+        #endif
+        #if !WITHOUT_Audio
         modules.installAudio()
+        #endif
+        #if !WITHOUT_Compose
         modules.installCompose(root: view)
+        #endif
+        #if !WITHOUT_ImageOps
         modules.installImageOps()
+        #endif
+        #if !WITHOUT_Biometrics
         modules.installBiometrics()
+        #endif
+        #if !WITHOUT_DeviceServices
         modules.installDeviceServices()
+        #endif
+        #if !WITHOUT_Pickers
         modules.installPickers(root: view)
+        #endif
+        #if !WITHOUT_Database
         modules.installDatabase()
+        #endif
+        #if !WITHOUT_Services
         modules.installSystem(.live(view))
+        #endif
+        #if WITH_BluetoothLE
+        modules.installBluetooth()
+        #endif
+        #if WITH_TagReader
+        modules.installNFC()
+        #endif
+        #if PLASMA_WIDGET
+        modules.installWidget()
+        #endif
         _ = renderer
         engine.onChange = { [weak self] in
             guard let self else { return }

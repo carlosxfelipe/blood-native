@@ -19,6 +19,33 @@ plasma build android
 
 The doctor checks local tool paths and the Blood version. An iOS build targets an arm64 iPhone and writes `.build/standalone/device/Tour.app`. It needs provisioning and signing before installation. The simulator build writes `.build/standalone/Tour.app`. Android produces a debug-signed arm64 APK at `.build/android/Tour.apk`. These commands leave installed apps alone.
 
+## Check an Expo project
+
+Run `plasma expo examples/tour` from the repository root. Replace `examples/tour` with your project directory. Add `--json` for a machine-readable report. The command reads direct Expo package names from package.json locally and leaves the project untouched.
+
+A partial match means a related native operation exists. Check each call, permission and platform before porting it to Blood. Unmapped packages need manual review. The scan cannot see imports, aliases, transitive dependencies or build plugins. Keep the Expo host for APIs and cloud services your app still depends on.
+
+For example, `expo-sensors` suggests the devices and services kits. Declare motion access and request a single reading with `sensors.acceleration`, `sensors.gyroscope` or `sensors.magnetometer`. See the [units and error codes](ios/README.md#app-display-and-speech). Both platforms also expose `locale.calendar`, `screen.orientation` and `battery.lowPower`.
+
+## Home screen widget
+
+The [widget counter](widget/src/main.blood) publishes a title and value. Start the app, tap **Add one**, then add **widgetcounter** from the home screen widget gallery. Tap the widget to reopen the app. **Clear widget** removes the saved text and leaves an empty widget on the home screen.
+
+```sh
+plasma run ios standalone/widget
+plasma run android standalone/widget emulator-5580
+```
+
+Add `"widget": true` to your app’s `plasma.json` and rebuild. This works with `"kits": []`. The default build skips the widget. From your Blood message handler, use `cmds.widget("Today", "${s.count}")` to replace the snapshot. Use `cmds.clear_widget()` to clear it.
+
+All instances share one snapshot. Keep the title within 64 UTF-16 code units and the value within 256. Longer updates are rejected. The text can be visible to anyone looking at the device. Only publish public information. The snapshot survives quitting the app. Save the counter separately if it should also survive a restart.
+
+Android uses a resizable home screen widget. iOS supports small and medium WidgetKit widgets. iOS schedules refreshes, so the previous value may remain visible for a while.
+
+For an iPhone device build, provision both the app and its `.widget` extension with the same App Group, `group.<app bundle identifier>`. Sign the embedded `PlugIns/PlasmaWidget.appex` first and the containing app second, using the matching profiles and entitlements. The device build is unsigned. The simulator build includes the shared group automatically.
+
+Run `standalone/tests/widget.sh android`, `standalone/tests/widget.sh ios-sim` or `standalone/tests/widget.sh ios` to check the example and its packaged widget without installing it.
+
 ## Smaller builds
 
 Use the compact profile for a release candidate. Keep the standard build for development. Both profiles use the same native controls.
@@ -32,6 +59,27 @@ plasma build --compact ios firstapp
 The compact profile optimizes Blood for size with full link-time optimization. Android uses R8 to remove unused QR library code. The Media3 option keeps D8 for its dependency set. iOS uses Swift whole-module optimization and removes unreachable code at link time. Both platforms strip symbols before signing. Save the matching unstripped binaries from the Android build's `symbols/` folder or the iOS build's `Tour-unstripped` file alongside the build.
 
 Run `standalone/tests/compact/run.sh android`, `ios-sim` or `ios` to compare the same counter with and without this profile. The test expects at least a 15% reduction. It checks both APK bytes and unpacked contents on Android, and file bytes inside the app bundle on iOS. Profile your own app before distribution because smaller code can change execution speed.
+
+### Start with just the essentials
+
+From the repository root with Plasma on your PATH, create a counter and check its Android size against a 300,000 byte budget.
+
+```sh
+plasma create --minimal firstapp
+plasma kits firstapp
+plasma build --compact android firstapp
+plasma size .build/android/Tour.apk --max-bytes 300000 --json
+```
+
+The minimal starter writes `{"kits":[]}` to `plasma.json`. Omit the field to keep all kits. Add only the features your app uses, for example `{"kits":["database","pickers"]}`. The complete list is `audio`, `biometrics`, `camera`, `compose`, `database`, `devices`, `imageOps`, `liquid`, `pickers`, `services`, `vector` and `video`.
+
+Camera and QR scanning share one kit. Declaring a camera, microphone or biometrics permission includes the corresponding camera, audio or biometrics kit. Motion, location and notifications include `devices`, which also includes `services` for motion readings. Choose `services` on its own for HTTP requests, storage, files, clipboard, device information, speech and screen controls. Selecting a kit alone grants no permissions. Run `plasma kits firstapp` to check the effective list.
+
+iOS excludes unused kit sources. On Android use compact builds with R8 to remove unused classes. Standard D8 builds and Media3 builds can retain disabled code. Media3 requires the video kit. The compact test also checks that the minimal counter saves another 15% over compact with all kits.
+
+Use `plasma size` with an APK or an iOS .app directory to see the five largest files. The budget applies to APK bytes or the sum of regular files in the bundle. An overrun exits with status 1. Omit `--json` for human-readable output.
+
+For a local browser preview run `plasma preview firstapp` or specify a port with `plasma preview firstapp 4894`. This uses Node and the Blood web toolchain. Check platform services and permissions in the native app.
 
 ## Create an app
 

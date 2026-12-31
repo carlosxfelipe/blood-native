@@ -125,6 +125,47 @@ To try Android video playback with Media3 ExoPlayer, run `PLASMA_MEDIA3=1 standa
 
 [Setup and device selection](standalone/README.md#try-tour) · [Create your own app](standalone/README.md#create-an-app) · [Profile a Plasma build](standalone/README.md#inspect-a-plasma-build)
 
+### Try nearby devices and content updates
+
+- [Nearby](standalone/nearby/README.md) scans for a Bluetooth LE service, reads a characteristic and reads NFC text. Plasma also supports writing NDEF text with an explicit app action. Physical radio testing is still pending.
+- [Bulletin](standalone/updates/README.md) previews text updates, saves approved changes and supports rollback. Start with the offline sample, then point it at your own HTTPS feed.
+
+### Put a counter on the home screen
+
+Run `standalone/plasma run ios standalone/widget` or `standalone/plasma run android standalone/widget emulator-5580`. Tap **Add one**, then add **widgetcounter** from the phone’s widget gallery. Tap the widget to reopen the app.
+
+In your own Plasma app, set `"widget": true` in `plasma.json`. Call `cmds.widget("Today", "2")` from your Blood message handler to publish a value and `cmds.clear_widget()` to remove it. [Example and signing instructions](standalone/README.md#home-screen-widget)
+
+### Build a smaller Plasma app
+
+Start with the built-in controls and add native features as you need them. Run these commands from the repository root.
+
+```sh
+standalone/plasma create --minimal firstapp
+standalone/plasma kits firstapp
+standalone/plasma build --compact android firstapp
+standalone/plasma size .build/android/Tour.apk
+```
+
+For the iPhone simulator, use `standalone/plasma build --compact ios-sim firstapp` and inspect `.build/standalone/Tour.app`. For a browser preview, run `standalone/plasma preview firstapp`.
+
+The minimal starter sets `"kits": []` in `plasma.json`. Add `"kits": ["services"]` for networking and storage. Projects that omit `kits` keep all 12 kits. See [kit selection and size budgets](standalone/README.md#start-with-just-the-essentials).
+
+Moving an Expo project? Run `standalone/plasma expo examples/tour` or point it at your app directory. The [dependency report](standalone/README.md#check-an-expo-project) suggests native kits and flags packages to review.
+
+#### Counter build sizes
+
+We built the [same counter](standalone/tests/compact/src/main.blood) three ways with Blood 0.0.28 on arm64. All sizes are in bytes.
+
+| Artifact | Standard, all kits | Compact, all kits | Compact, no kits |
+| --- | ---: | ---: | ---: |
+| Android APK | 623,376 | 312,080 | 230,090 |
+| Android unpacked files | 1,241,570 | 579,382 | 405,070 |
+| iOS simulator app | 2,743,033 | 835,081 | 571,257 |
+| Unsigned iPhone app | 2,768,294 | 864,358 | 584,662 |
+
+Run `standalone/tests/compact/run.sh android`, then repeat with `ios-sim` and `ios` to reproduce the comparison. Android uses the default player. iOS measures the files inside the app bundle. Store downloads and installed sizes will differ.
+
 ### Switchblade on mobile and desktop
 
 **On your phone**, try the [Switchblade Plasma example](examples/switchblade). Type `bnd` to find Blood Native docs, or enter `15% of 240` and tap **Copy result**. It uses the search matcher and calculator from [Anomaly’s Switchblade](https://github.com/anomalyco/switchblade) with native iOS and Android controls. The example supports HTTPS command packs and runs without Expo or JavaScript.
