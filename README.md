@@ -125,6 +125,10 @@ To try Android video playback with Media3 ExoPlayer, run `PLASMA_MEDIA3=1 standa
 
 [Setup and device selection](standalone/README.md#try-tour) · [Create your own app](standalone/README.md#create-an-app) · [Profile a Plasma build](standalone/README.md#inspect-a-plasma-build)
 
+### Try the desktop preview
+
+Run the same [counter](examples/counter) on macOS, Windows or Linux with `python standalone/desktop/build.py examples/counter`. The [desktop guide](standalone/desktop/README.md) covers Tk setup, packaging, supported controls and a form example.
+
 ### Try nearby devices and content updates
 
 - [Nearby](standalone/nearby/README.md) scans for a Bluetooth LE service, reads a characteristic and reads NFC text. Plasma also supports writing NDEF text with an explicit app action. Physical radio testing is still pending.
