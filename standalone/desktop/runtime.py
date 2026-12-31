@@ -61,6 +61,7 @@ class Runtime:
         self.names = {}
         self.typed = 0
         self.timer_requests = []
+        self.dialogs = {}
         self.dirty = True
         self.focus_requests = []
         self.root = None
@@ -133,12 +134,16 @@ class Runtime:
                 self.listeners[self.names[key]] = (key, out.string().split())
             elif op in (14, 23):
                 token, module, method = out.word(), out.string(), out.string()
-                out.string()
-                if token or module != "statusbar":
+                args = out.string()
+                if op == 14 and token and module == "desktop":
+                    self.dialogs[token] = (method, args)
+                elif token or module != "statusbar":
                     raise ValueError(f"Unsupported desktop service {module}.{method}")
             elif op == 16:
                 self.measure = out.word()
-            elif op in (15, 17):
+            elif op == 15:
+                self.dialogs.pop(out.word(), None)
+            elif op == 17:
                 out.word()
             elif op in (9, 20):
                 slot = out.word()
@@ -163,6 +168,12 @@ class Runtime:
                 raise ValueError(
                     f"Operation {op} is unavailable in the desktop preview"
                 )
+
+    def answer_dialog(self, token, status, path):
+        if self.dialogs.pop(token, None) is None:
+            return
+        data = path.encode()
+        self.step(pack(7, token, int(status == 200), status, len(data)) + data + bytes(-len(data) % 4))
 
     def resize(self, width, height, scale=1, dark=False):
         self.step(
