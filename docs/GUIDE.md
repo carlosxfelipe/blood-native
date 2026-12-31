@@ -956,7 +956,7 @@ v.col("save", native.Style { padding: 16.0 }) { v =>
 
 ## Share a link
 
-`npx blood-native share` puts the browser version of your app on GitHub Pages and prints its link. A friend taps it and is in the app, without a store. In a chat, the link shows the `name`, the `description` and the `icon` from `app.json`.
+`npx blood-native share` lists the public destination and files without publishing. Check the list and run the same command with `--publish` to build again and publish to GitHub Pages. A friend taps it and is in the app, without a store. In a chat, the link shows the `name`, the `description` and the `icon` from `app.json`.
 
 - `--picture shot.png` shows a picture of your own in the chat, best 1200 by 630 points.
 - `--copy` adds a button, "Make it yours". It shows the code, and the command that starts a new app from it: `npx blood-native new my-hop --from https://ada.github.io/hop/`.

@@ -76,12 +76,12 @@ test('a chat finds a name and a picture behind the link', async (t) => {
 test('a shared app goes to its own branch, and the next one takes its place', async (t) => {
   const { root, remote } = published(t)
   const said: string[] = []
-  await share(openProject(root), { url: address }, (line: string) => said.push(line))
-  assert.ok(said[0].startsWith(`${address}\n`))
+  await share(openProject(root), { url: address, publish: true }, (line: string) => said.push(line))
+  assert.ok(said.at(-1)!.startsWith(`${address}\n`))
   const first = git(remote, 'rev-parse', 'gh-pages')
   const names = git(remote, 'ls-tree', '--name-only', 'gh-pages').split('\n')
   for (const name of ['index.html', 'app.wasm', 'runtime.js', 'icon.png', '.nojekyll']) assert.ok(names.includes(name), name)
-  await share(openProject(root), { url: address, copy: true }, () => {})
+  await share(openProject(root), { url: address, copy: true, publish: true }, () => {})
   assert.notEqual(git(remote, 'rev-parse', 'gh-pages'), first)
   assert.equal(git(remote, 'rev-list', '--count', 'gh-pages'), '1')
   assert.ok(git(remote, 'ls-tree', '--name-only', 'gh-pages').includes('source.json'))
@@ -93,7 +93,7 @@ test('a site that someone else made stays', async (t) => {
   git(root, 'commit', '--quiet', '--allow-empty', '--message', 'My site')
   git(root, 'push', '--quiet', 'origin', 'HEAD:refs/heads/gh-pages')
   const before = git(remote, 'rev-parse', 'gh-pages')
-  await assert.rejects(share(openProject(root), { url: address }, () => {}), /didn't make/)
+  await assert.rejects(share(openProject(root), { url: address, publish: true }, () => {}), /didn't make/)
   assert.equal(git(remote, 'rev-parse', 'gh-pages'), before)
 })
 
@@ -125,4 +125,16 @@ test('a link without code says what its author can do', async (t) => {
   await assert.rejects(fetchSource(await serve(t, 'no', 404)), /share --copy/)
   await assert.rejects(fetchSource(await serve(t, '<html>')), /share --copy/)
   await assert.rejects(fetchSource('http://example.com/hop'), /https/)
+})
+
+test('preview shows the destination and staged files before publishing anything', async (t) => {
+  const { root, remote } = published(t)
+  const said: string[] = []
+  await share(openProject(root), { url: address }, (line: string) => said.push(line))
+  assert.equal(git(remote, 'branch', '--list'), '')
+  const plan = said.join('\n')
+  assert.ok(plan.includes(address) && plan.includes('gh-pages'))
+  for (const name of ['.nojekyll', 'index.html', 'app.wasm', 'runtime.js']) assert.ok(plan.includes(name))
+  assert.ok(!plan.includes('source.json'))
+  assert.ok(plan.includes('--publish'))
 })

@@ -78,7 +78,8 @@ export async function writeShare(project, out, { address, picture = '', copy = f
   writeFileSync(path, page)
 }
 
-export async function share(project, { out = '', url = '', picture = '', copy = false }, say) {
+export async function share(project, { out = '', url = '', picture = '', copy = false, publish = false }, say) {
+  if (out && publish) throw new Error('Choose --out or --publish.')
   if (out) {
     if (!url) throw new Error('With --out, say where the folder will be: --url https://example.com/my-app/')
     await writeShare(project, out, { address: checkedAddress(url), picture, copy })
@@ -103,8 +104,14 @@ export async function share(project, { out = '', url = '', picture = '', copy = 
     for (const name of [MARK, '.nojekyll']) writeFileSync(join(site, name), '')
     cpSync(site, folder, { recursive: true })
     rmSync(site, { recursive: true })
-    for (const key of ['user.name', 'user.email']) git(folder, ['config', key, git(project.root, ['config', key])])
     git(folder, ['add', '--all'])
+    const files = git(folder, ['ls-files'])
+    say(`Public preview for ${address} from origin/${BRANCH}\n${files}`)
+    if (!publish) {
+      say('Nothing published. Repeat with --publish to publish these files.')
+      return
+    }
+    for (const key of ['user.name', 'user.email']) git(folder, ['config', key, git(project.root, ['config', key])])
     git(folder, ['commit', '--quiet', '--message', 'Share the app'])
     git(folder, ['push', '--quiet', `--force-with-lease=refs/heads/${BRANCH}:${before}`, remote, `HEAD:refs/heads/${BRANCH}`])
   } finally {

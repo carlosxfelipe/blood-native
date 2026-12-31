@@ -14,7 +14,8 @@ const HELP = `Write iOS and Android apps in Blood.
   blood-native export <folder>  write the browser version to a folder
   blood-native verify --structure    check view keys and navigation children without a rule file
   blood-native verify [rules.json]   search for a broken UI expectation and write a regression test (--out file)
-  blood-native share            put the browser version on GitHub Pages and print its link
+  blood-native share            preview the GitHub Pages destination and files
+    --publish                   publish the browser version on GitHub Pages
     --picture <file>            the picture that a chat shows with the link
     --copy                      let people read the code and make their own copy
     --out <folder> --url <address>  write it for another host instead
@@ -177,7 +178,7 @@ const commands = {
       options: {
         project: { type: 'string', default: '.' },
         out: { type: 'string' }, url: { type: 'string' },
-        picture: { type: 'string' }, copy: { type: 'boolean', default: false },
+        publish: { type: 'boolean', default: false }, picture: { type: 'string' }, copy: { type: 'boolean', default: false },
       },
     })
     const { share } = await import('../tools/share.mjs')
