@@ -9,6 +9,7 @@ const HELP = `Write iOS and Android apps in Blood.
 
   blood-native new <folder>     make a new app
   blood-native test [...]       run the app's tests with blood test
+  blood-native start [--offline] [--ios | --android]   start the installed Expo CLI
   blood-native web              open the app in a browser, reloads when you save
   blood-native export <folder>  write the browser version to a folder
   blood-native verify --structure    check view keys and navigation children without a rule file
@@ -34,7 +35,7 @@ const HELP = `Write iOS and Android apps in Blood.
 
   Options
   --project <folder>            the app to work on (this folder)
-  --port <number>               for web (4800)
+  --port <number>               for web (4800) or Expo start
   --no-install                  for new: do not run npm install
   --help, -h                    print this help
   --version, -v                 print the library version
@@ -50,6 +51,37 @@ const [command = 'help', ...rest] = process.argv.slice(2)
 const say = (line = '') => console.log(line)
 
 const commands = {
+  async start() {
+    const { values } = parseArgs({
+      args: rest,
+      options: {
+        project: { type: 'string', default: '.' }, port: { type: 'string' },
+        offline: { type: 'boolean' }, ios: { type: 'boolean' }, android: { type: 'boolean' },
+      },
+    })
+    if (values.ios && values.android) throw new Error('Choose either --ios or --android.')
+    const args = ['start']
+    // Expo's --offline flag forces LAN and conflicts with --localhost.
+    if (values.offline) args.push('--localhost')
+    if (values.ios) args.push('--ios')
+    if (values.android) args.push('--android')
+    if (values.port !== undefined) args.push('--port', String(portFrom(values.port)))
+    const project = openProject(resolve(values.project))
+    const { createRequire } = await import('node:module')
+    const { execFileSync } = await import('node:child_process')
+    const local = createRequire(resolve(project.root, 'package.json'))
+    let manifest
+    try {
+      manifest = local.resolve('expo/package.json')
+    } catch {
+      throw new Error('Install Expo in this app before starting Metro.')
+    }
+    const bin = JSON.parse(readFileSync(manifest, 'utf8')).bin
+    const cli = resolve(manifest, '..', typeof bin === 'string' ? bin : bin.expo)
+    syncProject(project)
+    const env = values.offline ? { ...process.env, EXPO_OFFLINE: '1' } : process.env
+    execFileSync(process.execPath, [cli, ...args], { cwd: project.root, env, stdio: 'inherit' })
+  },
   async new() {
     const { values, positionals } = parseArgs({
       args: rest,

@@ -20,7 +20,7 @@ Review the two files before committing them. The command preserves unrelated pac
 
 Both [profiles](https://docs.expo.dev/build/eas-json/) set `env.BLOOD_ENGINE` to `native`. Set `ios.simulator` to true in the preview profile only. Android uses `android.buildType` values `apk` and `app-bundle` respectively. The Blood library targets arm64.
 
-Set the [post-install hook](https://docs.expo.dev/build-reference/npm-hooks/) in package.json to `"eas-build-post-install": "blood-native eas --worker"`. If you have an existing hook, run both commands in the order your build requires. This requires a version of the Blood Native package that includes the worker command. The worker checks Blood 0.0.29 before the native build. On a clean worker it downloads the pinned installer, checks its SHA-256 and installs the compiler. Allow access to GitHub releases. Configure the Android NDK on custom Android workers.
+Set the [post-install hook](https://docs.expo.dev/build-reference/npm-hooks/) in package.json to `"eas-build-post-install": "blood-native eas --worker"`. If you have an existing hook, run both commands in the order your build requires. This requires a version of the Blood Native package that includes the worker command. The worker checks Blood 0.0.30 before the native build. On a clean worker it downloads the pinned installer, checks its SHA-256 and installs the compiler. Allow access to GitHub releases. Configure the Android NDK on custom Android workers.
 
 ## Build when ready
 

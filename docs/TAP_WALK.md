@@ -89,7 +89,7 @@ Use the same initial state, environment and recording wrapper on replay. The act
 
 The two export formats serve different purposes. Keep `saved` for Blood's `replay_taps`. For the [replay CLI](REPLAY.md), use `trace`, which includes the platform and a visible text expectation. The example sets the expected count to zero to reproduce the frozen counter rule. A nonzero result is deliberate here. Use synthetic view keys and text, and review a trace before sharing it.
 
-From the repository root, try the Android trace produced by the example with Blood 0.0.29.
+From the repository root, try the Android trace produced by the example with Blood 0.0.30.
 
 ```sh
 printf '%s\n' '{"version":1,"steps":[["tap","screen/buttons/more"]],"platform":"Android","expect":["screen/count","0"]}' \
@@ -111,3 +111,9 @@ assert t.drawn_rows("rows") <= 17
 ```
 
 The [headless list tests](../blood/native/list_tests.blood) check both iOS and Android configurations. Choose a bound for your own row height, viewport and lookahead. This measures the Blood view tree. Use a device to measure frame time or memory.
+
+## High-resolution preview captures
+
+With Chrome installed, run `npm run shots -- --store --locale en-US --locale de-DE examples/counter .shots More`. This captures the initial screen and each tap in light and dark mode at 1320×2868, 1080×1920 and 2064×2752 pixels. The browser uses phone and tablet viewports with 3× or 2× scaling. Each PNG is checked against its requested dimensions.
+
+Repeat `--locale` to change the browser locale. Apps supply their own translations. These are browser previews. Check native screens and store requirements separately before submitting. Add `--round-trip` and an undo tap to check that the screen returns to its starting state.

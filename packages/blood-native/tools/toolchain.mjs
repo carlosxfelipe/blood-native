@@ -5,7 +5,7 @@ import { homedir } from 'node:os'
 import { delimiter, dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-export const TESTED_BLOOD = '0.0.29'
+export const TESTED_BLOOD = '0.0.30'
 
 const here = fileURLToPath(new URL('.', import.meta.url))
 const onWindows = () => process.platform === 'win32'

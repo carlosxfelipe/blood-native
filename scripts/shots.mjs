@@ -1,18 +1,28 @@
 import { chromium } from 'playwright-core'
 import { mkdir, mkdtemp, readdir, rm } from 'node:fs/promises'
+import { parseArgs } from 'node:util'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { openProject } from '../packages/blood-native/tools/project.mjs'
 import { exportWeb } from '../packages/blood-native/tools/web.mjs'
 
-const args = process.argv.slice(2)
-const roundTrip = args[0] === '--round-trip'
-if (roundTrip) args.shift()
+const { values, positionals: args } = parseArgs({
+  allowPositionals: true,
+  options: {
+    'round-trip': { type: 'boolean' },
+    store: { type: 'boolean' },
+    locale: { type: 'string', multiple: true },
+  },
+})
+const roundTrip = values['round-trip']
+const locales = values.locale ? Intl.getCanonicalLocales(values.locale) : [undefined]
 const [folder = 'examples/counter', output = '.shots', ...taps] = args
 if (roundTrip && taps.length < 2) throw Error('Supply the tap labels for the action and its undo.')
 const root = await mkdtemp(join(tmpdir(), 'blood-shots-'))
 const origin = 'https://preview.invalid'
-const sizes = [[320, 568], [393, 852], [430, 932]]
+const sizes = values.store
+  ? [[440, 956, 3], [360, 640, 3], [1032, 1376, 2]]
+  : [[320, 568, 1], [393, 852, 1], [430, 932, 1]]
 let browser
 try {
   await exportWeb(openProject(resolve(folder)), root)
@@ -24,9 +34,9 @@ try {
   }
   await mkdir(output, { recursive: true })
   browser = await chromium.launch({ channel: 'chrome' })
-  for (const [width, height] of sizes) {
+  for (const locale of locales) for (const [width, height, scale] of sizes) {
     for (const colorScheme of ['light', 'dark']) {
-      const page = await browser.newPage({ viewport: { width, height }, colorScheme, serviceWorkers: 'block' })
+      const page = await browser.newPage({ viewport: { width, height }, locale, deviceScaleFactor: scale, colorScheme, serviceWorkers: 'block' })
       page.setDefaultTimeout(10000)
       const errors = []
       page.on('pageerror', error => errors.push(error))
@@ -47,8 +57,12 @@ try {
         })
         if (errors.length) throw errors[0]
         if (await page.locator('#problem').isVisible()) throw Error(await page.locator('#problem').innerText())
-        const path = join(output, width + 'x' + height + '-' + colorScheme + '-' + step + '.png')
+        const prefix = locale ? locale + '-' : ''
+        const path = join(output, prefix + width * scale + 'x' + height * scale + '-' + colorScheme + '-' + step + '.png')
         const image = await page.screenshot({ path, animations: 'disabled' })
+        if (image.readUInt32BE(16) !== width * scale || image.readUInt32BE(20) !== height * scale) {
+          throw Error('Unexpected PNG dimensions in ' + path)
+        }
         initial ??= image
         changed ||= !image.equals(initial)
         if (roundTrip && step === taps.length) {

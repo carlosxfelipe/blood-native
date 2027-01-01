@@ -17,7 +17,7 @@ args = parser.parse_args()
 if importlib.util.find_spec("_tkinter") is None:
     parser.error("Install Python with Tk support (see standalone/desktop/README.md)")
 if not shutil.which("blood"):
-    parser.error("Install Blood 0.0.29 and put blood on PATH")
+    parser.error("Install Blood 0.0.30 and put blood on PATH")
 source = args.app.resolve() / "src"
 if not (source / "package.blood").is_file():
     parser.error("Expected an app with src/package.blood")
@@ -29,7 +29,7 @@ with tempfile.TemporaryDirectory(dir=out) as tmp:
     shutil.copytree(root / "blood/native", project / ".blood-native/native")
     shutil.copytree(root / "standalone/host", project / ".blood-native/host")
     (project / "workspace.blood").write_text(
-        'Workspace { members: ["src", ".blood-native/native", ".blood-native/host"], toolchain: "0.0.29" }'
+        'Workspace { members: ["src", ".blood-native/native", ".blood-native/host"], toolchain: "0.0.30" }'
     )
     ext = {"win32": ".dll", "darwin": ".dylib"}.get(sys.platform, ".so")
     library = project / ("app" + ext)

@@ -4,7 +4,7 @@ Run the same Blood app on macOS, Windows and Linux. Blood handles state and even
 
 ## Run from the repository root
 
-Install Blood 0.0.29 and Python 3.13 with Tk. Check that `blood --version` works and `python -m tkinter` opens a window. On Windows install LLVM and Visual Studio Build Tools with the C++ workload and Windows SDK. On Linux install clang and the Tk package for your Python version, and use a graphical session. On macOS install Xcode command line tools and a Tk-enabled Python.
+Install Blood 0.0.30 and Python 3.13 with Tk. Check that `blood --version` works and `python -m tkinter` opens a window. On Windows install LLVM and Visual Studio Build Tools with the C++ workload and Windows SDK. On Linux install clang and the Tk package for your Python version, and use a graphical session. On macOS install Xcode command line tools and a Tk-enabled Python.
 
 ```sh
 python standalone/desktop/build.py examples/counter
@@ -44,3 +44,5 @@ Run `python standalone/desktop/check.py` after installing the packager. On headl
 ## Scope
 
 This preview supports rows, columns, labels, buttons, single-line fields and switches. It uses Tk layout and the iOS compatibility value for `v.env.platform`. Avoid branches that assume UIKit is available. Scrolling, animation, gestures, other native service calls and full mobile style parity are outside the preview.
+
+For multiple files call `v.call("paths", "desktop", "openFiles", "[]")`. Decode the successful body as a JSON array of paths. Cancel returns `[]`. The picker only returns names.

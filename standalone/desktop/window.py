@@ -54,10 +54,15 @@ class Window:
     def choose_path(self, method):
         picker = {
             "openFile": filedialog.askopenfilename,
+            "openFiles": filedialog.askopenfilenames,
             "saveFile": filedialog.asksaveasfilename,
             "chooseFolder": filedialog.askdirectory,
         }[method]
-        return picker(parent=self.root)
+        selection = picker(parent=self.root)
+        if method == "openFiles":
+            paths = self.root.tk.splitlist(selection) if isinstance(selection, str) else selection
+            return json.dumps(list(paths or ()), ensure_ascii=False)
+        return selection
 
     def prompt(self):
         if self.runtime.dialogs:
@@ -67,7 +72,7 @@ class Window:
                 arguments = json.loads(args)
             except (ValueError, RecursionError):
                 arguments = None
-            if method not in ("openFile", "saveFile", "chooseFolder"):
+            if method not in ("openFile", "openFiles", "saveFile", "chooseFolder"):
                 status, path = 404, "Unknown desktop dialog"
             elif arguments != []:
                 status, path = 400, "Expected no arguments"
@@ -294,7 +299,7 @@ def smoke(window, title):
         )
 
     if title.lower() == "form":
-        choices = iter([("openFile", "café.txt"), ("saveFile", ""), ("chooseFolder", "Notes")])
+        choices = iter([("openFile", "café.txt"), ("openFiles", '["a", "b"]'), ("saveFile", ""), ("chooseFolder", "Notes")])
 
         def select(method):
             expected, path = next(choices)
@@ -305,7 +310,7 @@ def smoke(window, title):
         window.choose_path = select
         window.root.after(500, window.root.quit)
         window.root.mainloop()
-        for button, label in [("Open file", "café.txt"), ("Save as", "Canceled"), ("Folder", "Notes")]:
+        for button, label in [("Open file", "café.txt"), ("Multiple", '["a", "b"]'), ("Save as", "Canceled"), ("Folder", "Notes")]:
             find(tk.Button, button).invoke()
             find(tk.Label, label)
         for letter in "Ada":

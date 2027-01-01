@@ -1,10 +1,21 @@
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from window import Window
 
 
 class DialogTests(unittest.TestCase):
+    @patch("window.filedialog.askopenfilenames")
+    def test_multiple(self, picker):
+        window = Mock()
+        picker.return_value = ("a b", "café")
+        self.assertEqual(Window.choose_path(window, "openFiles"), '["a b", "café"]')
+        picker.return_value = ()
+        self.assertEqual(Window.choose_path(window, "openFiles"), "[]")
+        picker.return_value = "{a b} c"
+        window.root.tk.splitlist.return_value = ("a b", "c")
+        self.assertEqual(Window.choose_path(window, "openFiles"), '["a b", "c"]')
+
     def test_arguments(self):
         for args, status in [("[ ]", 200), ("[1]", 400), ("{", 400), ("null", 400)]:
             window = Mock()
