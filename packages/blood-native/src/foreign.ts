@@ -51,7 +51,7 @@ export class Foreign {
         else object[method] = args[0]
       } else if (!functions) {
         dispatch(args)
-      } else if (functions[name]) {
+      } else if (Object.hasOwn(functions, name)) {
         await functions[name].apply({ nativeTag: this.tag }, args)
       } else {
         throw new Error('there is no such function')

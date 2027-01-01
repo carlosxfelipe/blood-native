@@ -1,0 +1,9 @@
+{
+  "module": "ExpoVideo",
+  "bindings": [
+    {"method": "isPictureInPictureSupported", "as": "picture_in_picture_supported", "returns": "bool"},
+    {"method": "getCurrentVideoCacheSize", "as": "video_cache_bytes", "returns": "f64"},
+    {"method": "setVideoCacheSizeAsync", "as": "set_video_cache_bytes", "args": ["u32"], "returns": "void"},
+    {"method": "clearVideoCacheAsync", "as": "clear_video_cache", "returns": "void"}
+  ]
+}

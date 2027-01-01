@@ -24,9 +24,22 @@ function describe(project) {
   return { name: readFileSync(join(project.root, 'plasma.name'), 'utf8').trim() }
 }
 
+function inside(root, target) {
+  if (typeof target !== 'string' || isAbsolute(target)) return null
+  try {
+    const base = realpathSync(root)
+    const file = realpathSync(join(base, target))
+    const path = relative(base, file)
+    if (path === '..' || path.startsWith('..' + sep) || isAbsolute(path) || !statSync(file).isFile()) return null
+    return file
+  } catch {
+    return null
+  }
+}
+
 function ownModules(project) {
-  const path = join(project.root, describe(project).main ?? 'index.js')
-  return existsSync(path) ? readFileSync(path, 'utf8').replace(/(['"])blood-native(\/entry)?\1/g, "'./runtime.js'") : null
+  const file = inside(project.root, describe(project).main ?? 'index.js')
+  return file ? readFileSync(file, 'utf8').replace(/(['"])blood-native(\/entry)?\1/g, "'./runtime.js'") : null
 }
 
 export function readConfig(project) {
@@ -41,12 +54,9 @@ export function readConfig(project) {
 export function tabIcon(project) {
   try {
     const { icon } = readConfig(project)
-    if (typeof icon !== 'string' || !/\.(png|jpe?g)$/i.test(icon) || isAbsolute(icon)) return null
-    const root = realpathSync(project.root)
-    const file = realpathSync(join(root, icon))
-    const path = relative(root, file)
-    if (path === '..' || path.startsWith('..' + sep) || isAbsolute(path) || !statSync(file).isFile()) return null
-    if (!/\.(png|jpe?g)$/i.test(file)) return null
+    if (typeof icon !== 'string' || !/\.(png|jpe?g)$/i.test(icon)) return null
+    const file = inside(project.root, icon)
+    if (!file || !/\.(png|jpe?g)$/i.test(file)) return null
     return { file: `icon${extname(icon)}`, bytes: readFileSync(file) }
   } catch {
     return null
@@ -119,10 +129,15 @@ export async function serveWeb(project, port, say) {
   }
 
   const server = createServer(async (request, response) => {
-    const path = new URL(request.url, 'http://localhost').pathname
     const send = (type, body, status = 200) => {
       response.writeHead(status, { 'content-type': type, 'cache-control': 'no-store' })
       response.end(body)
+    }
+    let path
+    try {
+      path = new URL(request.url ?? '/', 'http://localhost').pathname
+    } catch {
+      return send('text/plain', 'Bad request', 400)
     }
     if (path === '/') return send('text/html; charset=utf-8', page(project, `data-live data-picture-version="${snapshot.version}"`, snapshot.files))
     if (path === '/runtime.js') return send('text/javascript', runtime())
@@ -134,7 +149,12 @@ export async function serveWeb(project, port, say) {
     const icon = path.startsWith('/icon.') ? tabIcon(project) : null
     if (icon && path === `/${icon.file}`) return send(pictureType(path), icon.bytes)
     if (path.startsWith('/assets/')) {
-      const name = decodeURIComponent(path.slice(8))
+      let name
+      try {
+        name = decodeURIComponent(path.slice(8))
+      } catch {
+        return send('text/plain', 'Bad request', 400)
+      }
       try {
         if (webAssetFiles(project).includes(name)) {
           return send(pictureType(name), readFileSync(join(project.root, 'assets', name)))

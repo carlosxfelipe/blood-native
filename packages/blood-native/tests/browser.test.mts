@@ -92,6 +92,14 @@ test('a module that is not here answers once', (t) => {
   assert.deepEqual(answers, [[false, 404, 'ExpoBattery.level is not in the browser preview']])
 })
 
+test('inherited object properties are not resolved as browser modules', (t) => {
+  const { browser, listen } = open(t)
+  const answers: unknown[][] = []
+  browser.call('constructor', 'keys', '[{}]', (...answer) => void answers.push(answer))
+  assert.deepEqual(answers, [[false, 404, 'constructor.keys is not in the browser preview']])
+  assert.deepEqual(listen('constructor', 'change').answers, [[false, 404, 'constructor.addListener is not in the browser preview']])
+})
+
 test('each announcement is a new line for a screen reader, and leaves later', (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] })
   const { browser } = open(t)

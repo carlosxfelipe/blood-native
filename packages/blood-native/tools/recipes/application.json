@@ -1,0 +1,6 @@
+{
+  "module": "ExpoApplication",
+  "bindings": [
+    {"method": "getInstallationTimeAsync", "as": "installation_time_ms", "returns": "f64"}
+  ]
+}

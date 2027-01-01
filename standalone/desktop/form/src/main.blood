@@ -4,21 +4,31 @@ namespace app
 pub struct State {
     name: str = ""
     quiet: bool = false
+    choosing: str = ""
+    result: str = "No path selected"
 }
 
 @derive(Eq)
-pub enum Msg { Name(str), Quiet(bool), Submit, Reset }
+pub enum Msg { Name(str), Quiet(bool), Submit, Reset, Choose(str), Chosen(bool, str) }
 
 pub fn on(mut s: State, move msg: Msg, mut cmds: native.Cmds<Msg>) {
     match msg {
         .Name(value) => { s.name = value.clone() }
         .Quiet(value) => { s.quiet = value }
         .Submit => { s.quiet = true }
-        .Reset => { s.name = ""; s.quiet = false; cmds.focus("screen/name") }
+        .Choose(method) => { s.choosing = move method }
+        .Chosen(ok, path) => {
+            s.choosing = ""
+            s.result = if !ok { "Dialog unavailable" } else if path.is_empty() { "Canceled" } else { move path }
+        }
+        .Reset => { s.name = ""; s.quiet = false; s.choosing = ""; s.result = "No path selected"; cmds.focus("screen/name") }
     }
 }
 
 pub fn draw(s: State, mut v: native.View<Msg>) {
+    if !s.choosing.is_empty() {
+        v.call("path", "desktop", s.choosing, "[]") { move reply => .Chosen(reply.ok, reply.body.clone()) }
+    }
     v.col("screen", native.Style { flex: 1.0, padding_x: 48.0, justify: .Center, gap: 18.0 }) { v =>
         v.text("title", if s.name == "" { "Welcome" } else { "Welcome, ${s.name}" }, native.Style { font_size: 32.0, weight: .Bold })
         v.text("label", "Your name", native.Style { font_size: 16.0 })
@@ -28,6 +38,12 @@ pub fn draw(s: State, mut v: native.View<Msg>) {
             v.switch("quiet", s.quiet, native.rgb(0xC4122F)) { on => .Quiet(on) }
             v.text("status", if s.quiet { "Notifications paused" } else { "Pause notifications" }, native.Style { font_size: 16.0 })
         }
+        v.row("paths", native.Style { gap: 8.0 }) { v =>
+            v.button("open", "Open file", .Choose("openFile"), native.Style {})
+            v.button("save", "Save as", .Choose("saveFile"), native.Style {})
+            v.button("folder", "Folder", .Choose("chooseFolder"), native.Style {})
+        }
+        v.text("selection", s.result, native.Style {})
         v.button("reset", "Reset", .Reset, native.Style { background: native.rgb(0xC4122F), color: native.WHITE, padding_y: 12.0, radius: 10.0 })
     }
 }

@@ -1,0 +1,7 @@
+{
+  "module": "ExpoScreenCapture",
+  "bindings": [
+    {"method": "preventScreenCapture", "as": "prevent_screen_capture", "returns": "void"},
+    {"method": "allowScreenCapture", "as": "allow_screen_capture", "returns": "void"}
+  ]
+}

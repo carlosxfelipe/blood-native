@@ -6,7 +6,7 @@ import { generateModule, sameSource } from './module.mjs'
 import { openProject } from './project.mjs'
 
 const recipes = new Map([
-  ['battery', ['expo-battery', 'BatteryReading { pub batteryLevel: f64 }']],
+  ['battery', ['expo-battery', 'BatteryReading { pub batteryLevel: f64 }', 'ChargingReading { pub batteryState: u32 }', 'PowerModeReading { pub lowPowerMode: bool }']],
   ['network', ['expo-network', 'NetworkReading { pub isConnected: bool }']],
   ['accelerometer', ['expo-sensors', 'Acceleration { pub x: f64, pub y: f64, pub z: f64 }']],
   ['clipboard', ['expo-clipboard']],
@@ -47,6 +47,10 @@ const recipes = new Map([
   ]],
   ['notification-dismiss', ['expo-notifications']],
   ['keep-awake-tags', ['expo-keep-awake']],
+  ['application', ['expo-application']],
+  ['screen-capture', ['expo-screen-capture']],
+  ['image-cache', ['expo-image']],
+  ['video-cache', ['expo-video']],
   ['haptics', [
     'expo-haptics',
     'enum HapticImpact { light, medium, heavy, soft, rigid }',
@@ -102,7 +106,8 @@ export function addBinding(key, folder, dryRun, say) {
   const manifest = join(root, 'package.json')
   const local = createRequire(manifest)
   const installed = (fresh = false) => {
-    if (!JSON.parse(readFileSync(manifest, 'utf8')).dependencies?.[dependency]) return false
+    const { dependencies, optionalDependencies } = JSON.parse(readFileSync(manifest, 'utf8'))
+    if (!Object.hasOwn(dependencies ?? {}, dependency) && !Object.hasOwn(optionalDependencies ?? {}, dependency)) return false
     try {
       if (fresh) {
         // Node caches missing manifests. Resolve again outside the installer process.

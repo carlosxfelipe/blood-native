@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
-import { join, relative, sep } from 'node:path'
+import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { isAbsolute, join, relative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { TESTED_BLOOD } from './toolchain.mjs'
 
@@ -40,10 +40,20 @@ function pictures(project) {
   const configs = CONFIGS.map((name) => join(project.root, name)).filter((path) => existsSync(path))
   const icons = configs.map((path) => readFileSync(path, 'utf8')).join('\n')
   const names = readdirSync(root, { recursive: true })
+  const base = realpathSync(root)
   return names
     .filter((name) => sep === '\\' || !name.includes('\\'))
     .map((name) => name.split('\\').join('/'))
     .filter((name) => PICTURES.test(name) && !icons.includes(`assets/${name}`))
+    .filter((name) => {
+      try {
+        const file = realpathSync(join(base, name))
+        const path = relative(base, file)
+        return path !== '..' && !path.startsWith('..' + sep) && !isAbsolute(path) && statSync(file).isFile()
+      } catch {
+        return false
+      }
+    })
     .sort()
 }
 

@@ -587,6 +587,15 @@ To check larger phone text in the browser, open the preview with `?inspect` and 
 
 If a request works on a phone but the browser preview says `Failed to fetch`, check the browser console for a CORS error. The browser can read a response from another origin only if the server allows it. If you control the server, configure it to allow the preview's origin with `Access-Control-Allow-Origin`. You can also try the request on a phone or in a simulator.
 
+With a server on your computer, `127.0.0.1` and `localhost` mean the device that sends the request. The browser preview runs on your computer, so it reaches a server there. A phone sends the request to itself, so it fails. Change the address in `native.Request { url: ... }`, or forward the port:
+
+- **Android over USB:** run `adb reverse tcp:3000 tcp:3000` and keep `127.0.0.1` in the app.
+- **Wi-Fi:** use your computer's network address, such as `http://192.168.1.20:3000`, and make the server listen on the network, not only on `127.0.0.1`. Anyone on that network can then reach it.
+
+These addresses use plain `http://`, which works in Expo Go. A Plasma Android app blocks plain HTTP by default, so give the server an `https://` address there.
+
+For a working app and server, both in Blood, see the [notes example with a Blust API](https://github.com/amragaey/blust/tree/main/integrations/blood-native). Blust is a separate project.
+
 Things that just happen are commands. `on` gives them to `cmds`:
 
 ```blood
@@ -703,12 +712,14 @@ test "an answer grows" {
 
 - `p.text` is the new part only, and never holds half a character. The last message has `p.done`, with `p.ok` and `p.status` like a reply. If it failed, its `p.text` says why, and what came before is still yours.
 - When you stop drawing it, the request is stopped and its answer sends nothing more. Coming back sends a new request, which starts from the beginning, so empty the answer when you open the screen.
-- The parts are cut where the network cuts them. A server that sends events (`data: ..`) can have one event in two parts.
+- The parts are cut where the network cuts them. For server-sent events, keep a fresh `native.EventReader {}` in state for each request. Pass each chunk to `reader.read(p.text)` and loop over the returned events. Each has `name` and `data`. A blank line finishes an event. Multiple data fields join with a newline. The reader ignores comments, IDs and retry hints.
+
+In tests, `t.stream` and `t.end_stream` target the first active HTTP stream. End that stream before sending parts to the next one.
 
 | Where | `v.stream` |
 | --- | --- |
 | Browser preview | Works |
-| iPhone and Android, with Expo | Not yet. It ends at once with status 404 |
+| iPhone and Android, with Expo | Uses `expo/fetch`. Tested with a local HTTP server and a substitute transport in Node. Device verification is pending. |
 | [Plasma](STANDALONE-COVERAGE.md) | Not yet. It ends at once with status 404 |
 
 A link can open your app. `blood-native new` gives every app its own word for that, the `scheme` in `app.json`, so `people://person/1` belongs to the app with the scheme `people`. `v.on_link` sends one message for the link that started the app, and one for each link that comes while it is open. Draw it outside of the screens, because a link that comes while nothing listens is lost. A screen is open because you draw it, so the message only has to change the state:

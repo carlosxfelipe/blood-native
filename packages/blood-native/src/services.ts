@@ -1,3 +1,5 @@
+import { fetch as expoFetch } from 'expo/fetch'
+import { stream } from './stream'
 import { requireOptionalNativeModule } from 'expo'
 import { AccessibilityInfo, Alert, Appearance, AppState, Linking, Platform, Share, StatusBar, Vibration } from 'react-native'
 import { Modules, rebuild, text, type Method, type Module } from './modules'
@@ -197,9 +199,14 @@ export class Services extends Modules {
   constructor() {
     super({
       name: 'this app',
+      events: (module, event) => (module === 'http' && event === 'stream' ? stream(expoFetch) : undefined),
       advice: (module) => Object.hasOwn(builtIn, module) ? '' : rebuild,
       builtIn: (module, method) => Object.hasOwn(builtIn, module) && Object.hasOwn(builtIn[module], method) ? builtIn[module][method] : undefined,
-      find: (module) => events[module] ?? requireOptionalNativeModule<any>(module),
+      find: (module) => {
+        if (Object.hasOwn(events, module)) return events[module]
+        if (Object.hasOwn(Object.prototype, module)) return undefined
+        return requireOptionalNativeModule<any>(module)
+      },
     })
   }
 }

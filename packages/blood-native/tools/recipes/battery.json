@@ -2,6 +2,10 @@
   "module": "ExpoBattery",
   "bindings": [
     { "method": "getBatteryLevelAsync", "as": "battery_level", "returns": "f64" },
+    { "method": "getBatteryStateAsync", "as": "battery_state", "returns": "u32" },
+    { "method": "isLowPowerModeEnabledAsync", "as": "low_power_mode", "returns": "bool" },
+    { "event": "Expo.batteryStateDidChange", "as": "charging_changes", "returns": "ChargingReading" },
+    { "event": "Expo.powerModeDidChange", "as": "power_mode_changes", "returns": "PowerModeReading" },
     { "event": "Expo.batteryLevelDidChange", "as": "battery_changes", "returns": "BatteryReading" }
   ]
 }

@@ -13,7 +13,7 @@ interface Asked {
   response: ServerResponse
 }
 
-async function serve(t: TestContext) {
+async function serve(t: TestContext, host: Pick<typeof services, 'listen'> = services) {
   const asked: Asked[] = []
   const server = createServer((request, response) => void asked.push({ request, response }))
   server.listen(0, '127.0.0.1')
@@ -30,7 +30,7 @@ async function serve(t: TestContext) {
     async open() {
       const count = asked.length + 1
       const answers: unknown[][] = []
-      const stop = services.listen('http', 'stream', JSON.stringify([url, options]), (...answer) => void answers.push(answer))!
+      const stop = host.listen('http', 'stream', JSON.stringify([url, options]), (...answer) => void answers.push(answer))!
       await until(() => asked.length === count)
       return { answers, stop, ...asked[count - 1] }
     },
@@ -110,4 +110,20 @@ test('a lost connection ends a stream after the parts that came', { timeout: 100
   await until(() => ended(answers))
   assert.deepEqual(answers.map(([ok, status]) => [ok, status]), [[true, 200], [false, 0]])
   assert.notEqual(answers[1][2], '')
+})
+
+test('Expo delivers partial text and stops a request on exit', { timeout: 10000 }, async (t) => {
+  const { Services } = await import('../src/services.ts')
+  const { open } = await serve(t, new Services())
+  const { answers, response, stop } = await open()
+  const bytes = Buffer.from('hi ☕')
+  response.write(bytes.subarray(0, 4))
+  await until(() => answers.length === 1)
+  response.write(bytes.subarray(4))
+  await until(() => answers.length === 2)
+  assert.deepEqual(answers, [[true, 200, 'hi '], [true, 200, '☕']])
+  const closed = once(response, 'close')
+  stop()
+  await closed
+  assert.equal(answers.length, 2)
 })

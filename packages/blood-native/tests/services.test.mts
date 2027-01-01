@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { expoModules } from './expo.mts'
 import { fake, goTo, openLink } from './react-native.mts'
 
+const { Foreign } = await import('../src/foreign.ts')
 const { Services } = await import('../src/services.ts')
 const rebuild = 'If it comes from a package, add the package and build the app again: a reload is not enough.'
 
@@ -157,4 +158,30 @@ test('an app accessibility module can still answer an ordinary call', async () =
   services.call('accessibility', 'announce', '[]', (...args) => void replies.push(args))
   await Promise.resolve()
   assert.deepEqual(replies, [[true, 200, 'app reply']])
+})
+
+test('inherited object properties are not resolved as native modules or view functions', async (t) => {
+  const services = new Services()
+  const answers: unknown[][] = []
+  services.call('constructor', 'keys', '[{}]', (...answer) => void answers.push(answer))
+  assert.deepEqual(answers, [[false, 404, `constructor.keys is not in this app. ${rebuild}`]])
+  const warnings: string[] = []
+  const warn = console.warn
+  console.warn = (...args: unknown[]) => void warnings.push(args.map(String).join(' '))
+  t.after(() => { console.warn = warn })
+  const foreign = new Foreign('DemoView', 1, {
+    android: false,
+    measured() {},
+    write() {},
+    watch() {},
+    unwatch() {},
+    asset: () => null,
+    view: () => ({ view: 'DemoView', functions: {} }),
+    object: () => null,
+    onBack: () => ({ remove() {} }),
+    call() {},
+    listen() {},
+  })
+  await foreign.call('toString', '[]', () => assert.fail('unexpected dispatch'))
+  assert.deepEqual(warnings, ['Blood Native: toString of DemoView failed: there is no such function'])
 })

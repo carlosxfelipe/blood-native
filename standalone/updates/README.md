@@ -27,4 +27,4 @@ The feed is for display text only. It cannot replace Blood code, install package
 
 ## Tests
 
-Run `python3 standalone/tests/content.py` with Blood 0.0.28. It tests both the offline sample and the HTTPS request path using injected replies. It checks preview, cancellation, failed writes, rejected content, restart, rollback and replay of an old version. It never contacts a live endpoint.
+Run `python3 standalone/tests/content.py` with Blood 0.0.29. It tests both the offline sample and the HTTPS request path using injected replies. It checks preview, cancellation, failed writes, rejected content, restart, rollback and replay of an old version. It never contacts a live endpoint.

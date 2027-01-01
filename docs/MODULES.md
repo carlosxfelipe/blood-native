@@ -29,6 +29,10 @@ In CI, run `npx blood-native expo-audit --check camera network` with the recipes
 | notification-schedule, notification-dismiss | Schedule an interval reminder, cancel a pending one or dismiss a delivered one by ID |
 | pedometer, device-motion | Check availability and permissions, request access, listen for steps or device orientation |
 | keep-awake-tags | Keep the screen awake and release it by tag |
+| application | Read the installation time in milliseconds since the Unix epoch |
+| screen-capture | Prevent or allow screen capture for the app |
+| image-cache | Clear the memory or disk cache and check the returned boolean |
+| video-cache | Check picture-in-picture support, read cache size, set a size limit or clear the cache |
 | haptics | Trigger selection, impact or notification feedback and handle completion |
 | badge | Read and set the app badge count |
 | splash-screen | Hide the splash screen |
@@ -36,7 +40,13 @@ In CI, run `npx blood-native expo-audit --check camera network` with the recipes
 | orientation-lock | Apply an Expo orientation lock by its numeric value |
 | review-prompt | Ask the store to show its review prompt |
 
-A capability check never grants permission. Test the actual interaction on a device. The compiler test generates all 36 recipes together. It does not exercise every native package on a phone.
+A capability check never grants permission. Test the actual interaction on a device. The compiler test generates all 40 recipes together. It does not exercise every native package on a phone.
+
+## Media and screen capture
+
+Run `npx blood-native add video-cache` for [Expo Video](https://docs.expo.dev/versions/latest/sdk/video/). Call `video_cache_bytes` for current usage. Use `set_video_cache_bytes` with a `u32` limit in bytes. Release every player before changing the limit or calling `clear_video_cache`. Give each action its own key and remove the call after receiving its result. The `image-cache` recipe returns `.Ok(false)` when clearing did not complete. Handle that separately from a missing module.
+
+The `screen-capture` recipe calls the native methods directly. Use one owner for the app. Call `prevent_screen_capture` before showing the protected view, handle failure and call `allow_screen_capture` when leaving. Do not mix this pair with Expo's JavaScript capture hooks. The hooks keep their own list of active keys. Test both transitions on each target device.
 
 ## Haptic feedback
 
@@ -71,7 +81,7 @@ npx blood-native add battery --dry-run
 npx blood-native add battery
 ```
 
-The first command prints the plan without writing files. The second runs the app’s local Expo CLI to install `expo-battery` if needed. It creates `battery.blood` in the app’s source folder with `battery_level`, `battery_changes` and `BatteryReading`. It leaves your screen alone. See the [example screen](../examples/power/src/main.blood) for how to use them.
+The first command prints the plan without writing files. The second runs the app’s local Expo CLI to install `expo-battery` if needed. It creates `battery.blood` in the app’s source folder with `battery_level`, `battery_changes` and `BatteryReading`. Read charging and power saver state with `battery_state` and `low_power_mode`. Subscribe to `charging_changes` and `power_mode_changes` for updates. It leaves your screen alone. See the [example screen](../examples/power/src/main.blood) for how to use them.
 
 Run it again to check what’s already there. If you edited the file, the command stops before installing anything. If Expo fails it may have changed your dependency files. Check the diff before retrying. Rebuild a custom development client if it lacks the native module.
 

@@ -76,9 +76,14 @@ const builtIn: Record<string, Method> = {
       box.setAttribute('aria-describedby', body.id)
       box.append(body)
     }
-    const pick = (index: number): void => {
-      removeEventListener('keydown', key, true)
+    const controller = new AbortController()
+    const { signal } = controller
+    const stop = (): void => {
+      controller.abort()
       box.remove()
+    }
+    const pick = (index: number): void => {
+      stop()
       answer(true, index, choices[index][0])
     }
     const leave = (event: Event): void => {
@@ -94,17 +99,18 @@ const builtIn: Record<string, Method> = {
       const button = document.createElement('button')
       button.textContent = label
       button.className = `bn-${style}`
-      button.onclick = () => pick(index)
+      button.addEventListener('click', () => pick(index), { signal })
       box.append(button)
     })
     const live = document.createElement('div')
     live.className = 'bn-live'
     live.setAttribute('aria-live', 'polite')
     box.append(live)
-    box.addEventListener('cancel', leave)
-    addEventListener('keydown', key, true)
-    document.getElementById('app')!.append(box)
+    box.addEventListener('cancel', leave, { signal })
+    addEventListener('keydown', key, { capture: true, signal })
+    document.body.append(box)
     box.showModal()
+    return stop
   },
 }
 
@@ -130,9 +136,12 @@ const events: Record<string, Module> = {
 
 export const services = new Modules({
   name: 'the browser preview',
-  builtIn: (module, method) => builtIn[`${module}.${method}`],
+  builtIn: (module, method) => {
+    const key = `${module}.${method}`
+    return Object.hasOwn(builtIn, key) ? builtIn[key] : undefined
+  },
+  find: (module) => (Object.hasOwn(events, module) ? events[module] : undefined),
   events: (module, event) => (module === 'http' && event === 'stream' ? stream : undefined),
-  find: (module) => events[module],
 })
 
 export function textSize(scale: number): void {

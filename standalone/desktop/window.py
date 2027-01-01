@@ -1,6 +1,8 @@
+import json
 import sys
 import tkinter as tk
 from pathlib import Path
+from tkinter import filedialog
 
 from runtime import Runtime, pack
 
@@ -27,6 +29,7 @@ class Window:
         self.field = None
         self.size = None
         self.timers = {}
+        self.dialog_pending = False
         self.error = None
         root.geometry("680x500")
         root.minsize(320, 260)
@@ -48,7 +51,40 @@ class Window:
         self.runtime.step(pack(4, token))
         self.schedule()
 
+    def choose_path(self, method):
+        picker = {
+            "openFile": filedialog.askopenfilename,
+            "saveFile": filedialog.asksaveasfilename,
+            "chooseFolder": filedialog.askdirectory,
+        }[method]
+        return picker(parent=self.root)
+
+    def prompt(self):
+        if self.runtime.dialogs:
+            token = next(iter(self.runtime.dialogs))
+            method, args = self.runtime.dialogs[token]
+            try:
+                arguments = json.loads(args)
+            except (ValueError, RecursionError):
+                arguments = None
+            if method not in ("openFile", "saveFile", "chooseFolder"):
+                status, path = 404, "Unknown desktop dialog"
+            elif arguments != []:
+                status, path = 400, "Expected no arguments"
+            else:
+                try:
+                    status, path = 200, self.choose_path(method) or ""
+                    path.encode()
+                except (tk.TclError, OSError, UnicodeError):
+                    status, path = 500, "Dialog unavailable"
+            self.runtime.answer_dialog(token, status, path)
+        self.dialog_pending = False
+        self.schedule()
+
     def schedule(self):
+        if self.runtime.dialogs and not self.dialog_pending:
+            self.dialog_pending = True
+            self.root.after_idle(self.prompt)
         for token, delay in self.runtime.timer_requests:
             if token in self.timers:
                 self.root.after_cancel(self.timers.pop(token))
@@ -201,7 +237,10 @@ class Window:
     def render(self):
         self.pending = None
         self.runtime.dirty = False
-        focused = self.root.focus_get() or self.root.focus_lastfor()
+        try:
+            focused = self.root.focus_get() or self.root.focus_lastfor()
+        except KeyError:
+            focused = None
         key = next((i for i, w in self.widgets.items() if focused is w), None)
         cursor = focused.index("insert") if isinstance(focused, tk.Entry) else None
         selection = None
@@ -255,8 +294,20 @@ def smoke(window, title):
         )
 
     if title.lower() == "form":
+        choices = iter([("openFile", "café.txt"), ("saveFile", ""), ("chooseFolder", "Notes")])
+
+        def select(method):
+            expected, path = next(choices)
+            if method != expected:
+                raise RuntimeError("Wrong dialog")
+            return path
+
+        window.choose_path = select
         window.root.after(500, window.root.quit)
         window.root.mainloop()
+        for button, label in [("Open file", "café.txt"), ("Save as", "Canceled"), ("Folder", "Notes")]:
+            find(tk.Button, button).invoke()
+            find(tk.Label, label)
         for letter in "Ada":
             find(tk.Entry).insert("end", letter)
         find(tk.Label, "Welcome, Ada")
