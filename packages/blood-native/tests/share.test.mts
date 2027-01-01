@@ -213,3 +213,10 @@ test('a JPEG launcher follows the copy', async (t) => {
   const icon = JSON.parse(readFileSync(join(folder, 'app.json'), 'utf8')).expo.icon
   assert.equal(readFileSync(join(folder, icon), 'utf8'), 'jpeg')
 })
+
+test('copy refuses to silently drop an entry outside the app', (t) => {
+  const root = app(t)
+  writeFileSync(join(root, '../shared.js'), 'export const theme = "blue"')
+  writeFileSync(join(root, 'package.json'), JSON.stringify({ main: '../shared.js' }))
+  assert.throws(() => packSource(openProject(root)), /entry inside the app/)
+})

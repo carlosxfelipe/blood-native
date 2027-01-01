@@ -1,5 +1,5 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { dirname, join, relative, sep } from 'node:path'
+import { dirname, join, relative, resolve, sep } from 'node:path'
 import { bloodFiles, webAssetFiles } from './project.mjs'
 import { inside, tabIcon } from './web.mjs'
 
@@ -28,7 +28,11 @@ export function packSource(project) {
     const name = ext === '.png' && files['assets/icon.png'] === undefined ? 'assets/icon.png' : 'launcher' + ext
     files[name] = icon.bytes.toString('base64')
   }
-  const main = inside(root, manifest.main ?? 'index.js')
+  const entryName = manifest.main ?? 'index.js'
+  const main = inside(root, entryName)
+  if (!main && (typeof entryName !== 'string' || existsSync(resolve(root, entryName)))) {
+    throw new Error('Choose a JavaScript entry inside the app before using --copy.')
+  }
   if (main) {
     const entry = readFileSync(main, 'utf8')
     if (/\b(?:from|import|require)\s*(?:\(\s*)?['"`]\.{1,2}\//.test(entry)) {
