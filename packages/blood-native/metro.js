@@ -81,6 +81,7 @@ async function start(root, output, options) {
       const { hash } = syncProject(project)
       const wasm = (await hidden?.build()) ?? 0
       const { size } = await buildScript(project, { hash, wasm: wasm > 0 })
+      if (process.env.BLOOD_SAVE_BENCH) say(`SAVE built ${hash} ${((Date.now() - from) / 1000).toFixed(3)}`)
       say(`built in ${((Date.now() - from) / 1000).toFixed(1)} s (${Math.round((wasm + size) / 1024)} KB)`)
     } catch (error) {
       const message = error instanceof BloodError ? error.message : String(error?.stack ?? error)

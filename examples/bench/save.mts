@@ -22,12 +22,14 @@ setInterval(() => {
     return
   }
   if (!now.steps) return
-  const fresh = !last || broken || now.steps < last.steps || (now.steps === last.steps && now.engineMs !== last.engineMs)
-  last = now
+  const hash = now.sourceHash
+  if (!hash || (!broken && last === hash)) return
+  last = hash
   broken = false
-  if (!fresh) return
-  report('drawn ' + now.engine + ' ' + now.reload)
-  requestAnimationFrame(() => requestAnimationFrame(() => report('frame')))
+  report('drawn ' + hash + ' ' + now.engine + ' ' + now.reload)
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    if (stats()?.sourceHash === hash) report('frame ' + hash)
+  }))
 }, 10)
 `
 
@@ -63,7 +65,7 @@ const edited = (n: number) => source.replace(app.text, `"Save ${n} ${session}"`)
 
 let output = ''
 const cli = createRequire(import.meta.url).resolve('expo/bin/cli')
-const expo = spawn(process.execPath, [cli, 'start', ...expoArgs], { cwd: root, stdio: ['ignore', 'pipe', 'pipe'] })
+const expo = spawn(process.execPath, [cli, 'start', ...expoArgs], { cwd: root, env: { ...process.env, BLOOD_SAVE_BENCH: '1' }, stdio: ['ignore', 'pipe', 'pipe'] })
 for (const stream of [expo.stdout, expo.stderr]) {
   stream.setEncoding('utf8')
   stream.on('data', (part) => (output += stripVTControlCharacters(part)))
@@ -87,10 +89,11 @@ async function save(text: string) {
   const began = performance.now()
   writeFileSync(inApp(app.file), text)
   const seconds = (at: number) => (at - began) / 1000
-  const built = async () => (await next(/built in ([\d.]+) s/, from)).found[1]
-  const drawn = await next(/SAVE drawn (\S+) (\S+)/, from)
-  const frame = await next(/SAVE frame/, from)
-  return { build: Number(await built()), drawn: seconds(drawn.at), frame: seconds(frame.at), engine: drawn.found[1], state: drawn.found[2] }
+  const built = await next(/SAVE built ([0-9a-f]{16}) ([\d.]+)/, from)
+  const hash = built.found[1]
+  const drawn = await next(new RegExp('SAVE drawn ' + hash + ' (\\S+) (\\S+)'), from)
+  const frame = await next(new RegExp('SAVE frame ' + hash), from)
+  return { build: Number(built.found[2]), drawn: seconds(drawn.at), frame: seconds(frame.at), engine: drawn.found[1], state: drawn.found[2] }
 }
 
 const row = (label: string, one: Awaited<ReturnType<typeof save>>) =>

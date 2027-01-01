@@ -62,7 +62,7 @@ class Surface {
   }
 
   get stats(): SurfaceStats | undefined {
-    return this.host && this.engine ? { engine: this.engine.kind, reload: this.reload.outcome, ...this.host.stats } : undefined
+    return this.host && this.engine ? { sourceHash: this.source.hash, engine: this.engine.kind, reload: this.reload.outcome, ...this.host.stats } : undefined
   }
 
   profile(limit: number): void {
@@ -178,6 +178,7 @@ export function run(source: AppSource): void {
 }
 
 export interface SurfaceStats extends Stats {
+  sourceHash?: string
   engine: Engine['kind']
   reload: ReloadOutcome
 }

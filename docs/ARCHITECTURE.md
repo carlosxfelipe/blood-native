@@ -60,7 +60,7 @@ The same Blood sources are compiled in three ways, and all of them speak the wor
 
 With `"engine": "hidden-browser"` an app in development runs its WebAssembly on the phone, so a save doesn't need `wasm2js`. Every Expo app has a small browser view, `@expo/dom-webview`. The host adds an invisible one, and the compiled app runs in a worker of its page. The host sends it steps and draws native views from its operations as always.
 
-- **The answer comes later.** While the worker takes a step, the host keeps what happens and sends it after the answer, in order. Of the waiting scrolls, moves and layouts of one view only the last is sent, and an event of a view that is gone is dropped.
+- **The answer comes later.** While the worker takes a step, the host keeps what happens and sends it after the answer, in order. Only consecutive scroll, layout or content size events of the same kind on one view collapse to the last update. All touch moves reach Blood so leaving a press can cancel a long press. Events for removed views are dropped.
 - **The quick way back.** On Android a normal message of the view waits for the next frame. So the page answers through `ExpoDomWebViewBridge`, which is not part of the view's API, and with normal messages if that doesn't work.
 - **When it can't run,** the phone asks Metro for the JavaScript copy and says so in the log.
 
