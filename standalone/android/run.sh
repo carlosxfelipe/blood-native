@@ -9,6 +9,13 @@ if [ -n "${PLASMA_TRACE_PATH:-}" ]; then
   out="$out-record"
 fi
 sdk="${ANDROID_HOME:?Set ANDROID_HOME}"
+if [ -n "${PLASMA_WATCH_SESSION:-}" ]; then
+  [[ "$PLASMA_WATCH_SESSION" =~ ^[a-f0-9]{32}$ && -z "${PLASMA_TRACE_PATH:-}" && "${BLOOD_BUILD_ONLY:-0}" = 0 ]] || exit 2
+  if [[ ! "${1:-}" =~ ^emulator-[0-9]+$ ]] || [ "$("$sdk/platform-tools/adb" -s "$1" shell getprop ro.kernel.qemu | tr -d '\r')" != 1 ]; then
+    echo '--keep-state requires a running Android emulator' >&2
+    exit 2
+  fi
+fi
 tools="$sdk/build-tools/${BUILD_TOOLS:-36.0.0}"
 platform="$sdk/platforms/android-36/android.jar"
 ndk="${ANDROID_NDK_HOME:?Set ANDROID_NDK_HOME}"
@@ -58,6 +65,10 @@ if [ "${PLASMA_COMPACT:-0}" = 1 ]; then
     rm "$work/.blood-native/host/"{wave,wave_tests}.blood
     link+=(-DBN_NO_LIQUID)
   fi
+fi
+if [ -n "${PLASMA_WATCH_SESSION:-}" ]; then
+  link+=(-DPLASMA_WATCH)
+  printf '%s' "$PLASMA_WATCH_SESSION" > "$out/assets/plasma-watch-session.txt"
 fi
 (cd "$out/layout" && blood build layout --release ${blood_flags[@]+"${blood_flags[@]}"} --rt-prefix bnl --emit cdylib --target android-arm64 -o "$layout")
 rm -rf "$out/classes"

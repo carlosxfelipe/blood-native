@@ -1,3 +1,4 @@
+from io import StringIO
 from pathlib import Path
 import runpy
 import subprocess
@@ -10,6 +11,37 @@ module = runpy.run_path(str(Path(__file__).resolve().parents[1] / 'watch.py'))
 
 
 class WatchTest(unittest.TestCase):
+    def test_keep_state_session_ends_with_watch(self):
+        app = Path(__file__).resolve().parents[2] / 'examples' / 'counter'
+
+        def repeat(_, build):
+            build()
+            build()
+
+        def sessions(*arguments):
+            argv = ['watch', 'both', str(app), '--ios-device', 'air', '--android-device', 'emulator-5586', *arguments]
+            with patch('sys.argv', argv), patch.dict(module['main'].__globals__, {'watch': repeat}), patch('subprocess.run') as run:
+                run.return_value.returncode = 0
+                module['main']()
+                self.assertEqual(run.call_count, 4)
+                return {call.kwargs['env'].get('PLASMA_WATCH_SESSION') for call in run.call_args_list}
+
+        with patch.dict('os.environ', {'PLASMA_WATCH_SESSION': 'inherited'}), patch('sys.stdout', StringIO()):
+            self.assertEqual(sessions(), {None})
+            first = sessions('--keep-state')
+            self.assertEqual(len(first), 1)
+            self.assertRegex(next(iter(first)), r'^[a-f0-9]{32}$')
+            self.assertNotEqual(sessions('--keep-state'), first)
+
+    def test_keep_state_rejects_android_hardware_before_build(self):
+        app = Path(__file__).resolve().parents[2] / 'examples' / 'counter'
+        argv = ['watch', 'android', str(app), 'usb-phone', '--keep-state']
+        with patch('sys.argv', argv), patch('subprocess.run') as run, patch('sys.stderr', StringIO()) as log, self.assertRaises(SystemExit) as error:
+            module['main']()
+        self.assertEqual(error.exception.code, 2)
+        self.assertIn('requires an Android emulator', log.getvalue())
+        run.assert_not_called()
+
     def test_both_pin_one_device_per_platform_and_retry_after_failure(self):
         discovery = ['[{"id":"air"}]', '[{"id":"emulator-5586"}]']
         with patch('subprocess.check_output', side_effect=discovery) as query, patch.dict('os.environ', {'ANDROID_SERIAL': ''}):
@@ -17,7 +49,7 @@ class WatchTest(unittest.TestCase):
             launches = []
             together = Barrier(2, timeout=5)
 
-            def run(command):
+            def run(command, *, env):
                 together.wait()
                 launches.append(command[2:])
                 return subprocess.CompletedProcess(command, int(command[2] == 'ios' and len(launches) <= 2))

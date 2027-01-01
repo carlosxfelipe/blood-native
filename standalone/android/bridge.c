@@ -11,6 +11,24 @@
 #define SIZE(buffer) ((size_t)(*env)->GetDirectBufferCapacity(env, buffer))
 
 
+JNIEXPORT jboolean JNICALL NAME(watching)(JNIEnv *env, jobject self) {
+#ifdef PLASMA_WATCH
+  return JNI_TRUE;
+#else
+  return JNI_FALSE;
+#endif
+}
+
+#ifdef PLASMA_WATCH
+JNIEXPORT jlong JNICALL NAME(save)(JNIEnv *env, jobject self, jlong lo, jlong hi, jobject out) {
+  return bn_save((uint32_t)lo, (uint32_t)hi, BYTES(out), SIZE(out));
+}
+
+JNIEXPORT jlong JNICALL NAME(load)(JNIEnv *env, jobject self, jlong lo, jlong hi, jobject input, jint length) {
+  return bn_load((uint32_t)lo, (uint32_t)hi, BYTES(input), (size_t)length);
+}
+#endif
+
 JNIEXPORT jstring JNICALL NAME(trap)(JNIEnv *env, jobject self) {
   const char *text = blood_last_trap_msg();
   return (*env)->NewStringUTF(env, text ? text : "no message");

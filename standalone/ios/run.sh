@@ -8,6 +8,9 @@ if [ -n "${PLASMA_TRACE_PATH:-}" ]; then
   [[ "$platform" = iphonesimulator && "${BLOOD_BUILD_ONLY:-0}" = 0 ]] || exit 2
   out="$out-record"
 fi
+if [ -n "${PLASMA_WATCH_SESSION:-}" ]; then
+  [[ "$PLASMA_WATCH_SESSION" =~ ^[a-f0-9]{32}$ && -z "${PLASMA_TRACE_PATH:-}" && "${BLOOD_BUILD_ONLY:-0}" = 0 && "$platform" = iphonesimulator ]] || exit 2
+fi
 case "$platform" in
   iphoneos)
     out="$out/device"
@@ -29,6 +32,10 @@ work="$out/project"
 standalone/prepare.sh "$work"
 blood_flags=()
 swift_flags=()
+if [ -n "${PLASMA_WATCH_SESSION:-}" ]; then
+  swift_flags+=(-D PLASMA_WATCH)
+  printf '%s' "$PLASMA_WATCH_SESSION" > "$app/plasma-watch-session.txt"
+fi
 python3 standalone/package.py build-kits "$app_dir" "$out" ios
 while read -r kit; do
   swift_flags+=(-D "WITHOUT_$kit")

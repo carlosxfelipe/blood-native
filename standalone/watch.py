@@ -1,8 +1,11 @@
 import argparse
 from concurrent.futures import ThreadPoolExecutor
+from functools import partial
 import json
 import os
 from pathlib import Path
+import re
+import secrets
 import subprocess
 import time
 
@@ -54,9 +57,13 @@ def commands(app, platform, ios_device=None, android_device=None):
     return batch
 
 
-def rebuild(batch):
+def rebuild(batch, session=None):
+    env = os.environ.copy()
+    env.pop('PLASMA_WATCH_SESSION', None)
+    if session:
+        env['PLASMA_WATCH_SESSION'] = session
     with ThreadPoolExecutor(max_workers=len(batch)) as pool:
-        results = pool.map(subprocess.run, batch)
+        results = pool.map(partial(subprocess.run, env=env), batch)
         return [command[2] for command, result in zip(batch, results) if result.returncode]
 
 
@@ -67,6 +74,7 @@ def main():
     parser.add_argument('device', nargs='?')
     parser.add_argument('--ios-device')
     parser.add_argument('--android-device')
+    parser.add_argument('--keep-state', action='store_true', help='Restore compatible std.Json app state on simulator and emulator rebuilds')
     args = parser.parse_args()
     if args.platform == 'both':
         if args.device:
@@ -80,11 +88,14 @@ def main():
         batch = commands(app, args.platform, args.ios_device or args.device, args.android_device or args.device)
     except (ValueError, subprocess.CalledProcessError) as error:
         parser.error(str(error))
+    session = secrets.token_hex(16) if args.keep_state else None
+    if session and any(c[2] == 'android' and not re.fullmatch(r'emulator-[0-9]+', c[-1]) for c in batch):
+        parser.error('--keep-state requires an Android emulator')
     for command in batch:
         print(f'Watching {command[2]} on {command[-1]}', flush=True)
 
     def build():
-        failed = rebuild(batch)
+        failed = rebuild(batch, session)
         if failed:
             print(f'Build or launch failed on {", ".join(failed)}. Save to retry.', flush=True)
         else:

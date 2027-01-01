@@ -13,6 +13,11 @@ mkdir -p "$work/.blood-native"
 rm -rf "$work/src" "$work/.blood-native/native" "$work/.blood-native/host"
 cp -R "$src" "$work/src"
 cp -R blood/native standalone/host "$work/.blood-native/"
+if [ -n "${PLASMA_WATCH_SESSION:-}" ]; then
+  [[ "$PLASMA_WATCH_SESSION" =~ ^[a-f0-9]{32}$ && ( "$work" = "$PWD/.build/android/project" || "$work" = "$PWD/.build/standalone/project" ) ]] || exit 2
+  cat standalone/watch.blood.inc >> "$work/.blood-native/host/host.blood"
+  sed 's/"bn_wave"/"bn_wave", "bn_save", "bn_load"/' standalone/host/package.blood > "$work/.blood-native/host/package.blood"
+fi
 if [[ "$work" = *-record/project ]]; then
   [[ "${PLASMA_TRACE_PATH:-}" =~ ^[a-zA-Z0-9_./-]{1,160}$ ]] || exit 2
   host="$work/.blood-native/host/host.blood"

@@ -1,6 +1,6 @@
 # Plasma desktop
 
-Run the same Blood app on macOS, Windows and Linux. Blood handles state and events in a native shared library. Python renders the controls with Tk. Only open trusted projects because the build runs local native code.
+Run the same Blood app on macOS, Windows and Linux. Blood handles state and events in a native shared library. Python renders the controls with Tk or GTK 4. Only open trusted projects because the build runs local native code.
 
 ## Run from the repository root
 
@@ -13,6 +13,25 @@ python standalone/desktop/build.py standalone/desktop/form
 
 Use python3 if needed. With Bash you can also run `standalone/plasma desktop examples/counter`. Close the first window before starting the next app.
 
+## Run directly on Wayland
+
+On Linux, `--backend wayland` opens a GTK 4 window on the compositor. Auto mode chooses it when `WAYLAND_DISPLAY` is set and `DISPLAY` is absent. A session with both variables keeps using Tk on XWayland unless you request Wayland. Use `--backend tk` to force the original host.
+
+On Ubuntu install Blood, clang and the system GTK bindings. Use the system Python for the following commands.
+
+```sh
+sudo apt install python3-gi gir1.2-gtk-4.0
+/usr/bin/python3 standalone/desktop/build.py examples/counter --backend wayland --app-id org.example.Counter
+/usr/bin/python3 standalone/desktop/build.py examples/counter --backend wayland --app-id org.example.Counter --bundle dist/Counter
+dist/Counter/Counter
+```
+
+Keep the entire output directory together. The launcher uses the target machine’s `/usr/bin/python3`, PyGObject and GTK 4. It contains the compiled Blood app and host scripts, so its size excludes those system dependencies. Use the same app ID as your installed `.desktop` filename without the suffix.
+
+This backend supports rows, columns, labels, buttons, single-line fields, switches, timers and window configuration. GTK controls use the system theme. Window size requests range from 320 by 260 to 32767 by 32767. File pickers, reveal and drag and drop currently return 503. Use Tk for those calls.
+
+With Weston installed, run `bash standalone/desktop/check_wayland.sh`. It unsets `DISPLAY`, starts a headless compositor, checks the actual Wayland app ID sent by the Counter source and bundle, and exercises Counter and Form through GTK widget signals.
+
 ## Give the app a stable identity
 
 Pass the same `--app-id` on each run or build. Use a reverse DNS name up to 128 ASCII characters long. Each part starts with a letter and can contain letters, digits and hyphens. Omitting the flag keeps the host defaults.
@@ -24,7 +43,7 @@ python standalone/desktop/build.py examples/counter --app-id org.example.Counter
 
 - macOS bundles use this value as `CFBundleIdentifier`. Running from source keeps Python’s process identity.
 - Windows sets the process AppUserModelID before opening a window. Use the same ID for a pinned shortcut.
-- Linux sets the Tk window class on X11 and XWayland. Copy the `StartupWMClass` line printed by the source smoke test into the `[Desktop Entry]` section of your launcher. Tk can change the capitalization. The build leaves launcher and icon installation to you.
+- On Linux the Tk backend sets the window class on X11 and XWayland. Copy the `StartupWMClass` line printed by the source smoke test into the `[Desktop Entry]` section of your launcher. Tk can change the capitalization. The build leaves launcher and icon installation to you.
 
 ## Change the window title or size
 
@@ -39,7 +58,7 @@ Pass one object with a single-line `title`, a pair of integer `width` and `heigh
 
 The host validates every option before applying the request. It returns 400 for invalid options or dimensions outside Tk’s window limits, 500 if Tk reports an error, and 200 with an empty body when Tk accepts the request. The operating system controls the final size.
 
-## Package for the current system
+## Package the Tk app for the current system
 
 Install the packager in a virtual environment with `python -m pip install -r standalone/desktop/requirements.txt`. Choose a new output path.
 
@@ -115,4 +134,4 @@ Run `python standalone/desktop/check.py` after installing the packager. On headl
 
 ## Scope
 
-This preview supports rows, columns, labels, buttons, single-line fields and switches. Use `cmds.select_text(path, start, end)` on a focused field with UTF-16 offsets. Equal offsets place the caret. It uses Tk layout and the iOS compatibility value for `v.env.platform`. Avoid branches that assume UIKit is available. Scrolling, animation, gestures, other native service calls and full mobile style parity are outside the preview.
+This preview supports rows, columns, labels, buttons, single-line fields and switches. Use `cmds.select_text(path, start, end)` on a focused field with UTF-16 offsets. Equal offsets place the caret. Both hosts use the iOS compatibility value for `v.env.platform`. Avoid branches that assume UIKit is available. Scrolling, animation, gestures, other native service calls and full mobile style parity are outside the preview.
