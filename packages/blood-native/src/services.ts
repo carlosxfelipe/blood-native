@@ -149,6 +149,22 @@ const builtIn: Record<string, Record<string, Method>> = {
     },
   },
   linking: {
+    canOpenURL(args, answer) {
+      if (!Array.isArray(args) || args.length !== 1 || typeof args[0] !== 'string' || !/^[a-z][a-z0-9+.\-]*:/i.test(args[0])) {
+        return answer(false, 400, '')
+      }
+      Linking.canOpenURL(args[0]).then(
+        (available) => answer(true, 200, String(available)),
+        (error) => answer(false, 0, text(error)),
+      )
+    },
+    openSettings(args, answer) {
+      if (!Array.isArray(args) || args.length !== 0) return answer(false, 400, '')
+      Linking.openSettings().then(
+        () => answer(true, 200, ''),
+        (error) => answer(false, 0, text(error)),
+      )
+    },
     openURL([url], answer) {
       Linking.openURL(url).then(
         () => answer(true, 200, ''),

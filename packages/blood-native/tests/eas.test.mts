@@ -53,3 +53,76 @@ test('custom EAS profiles and hooks survive configuration attempts', (t) => {
   assert.equal(readFileSync(file, 'utf8'), custom)
   assert.equal(existsSync(config), false)
 })
+
+test('EAS checks inherited native profiles without writing files or running hooks', (t) => {
+  const { run, config, file } = example(t)
+  assert.equal(run('--check').status, 1)
+  assert.equal(existsSync(config), false)
+  assert.equal(run('--apply').status, 0)
+  const manifest = readFileSync(file, 'utf8')
+  const original = readFileSync(config, 'utf8')
+  const all = run('--check')
+  assert.equal(all.status, 0, all.stderr)
+  assert.match(all.stdout, /preview/)
+  assert.match(all.stdout, /production/)
+  const profiles = JSON.stringify({ build: {
+    base: { env: { BLOOD_ENGINE: 'native', API_TOKEN: 'private-value' } },
+    internal: { extends: 'base', ios: { simulator: true }, android: { buildType: 'apk' } },
+    bad: { extends: 'base', ios: { env: { BLOOD_ENGINE: 'javascript' } } },
+  } })
+  writeFileSync(config, profiles)
+  const check = run('--check', '--profile', 'internal')
+  assert.equal(check.status, 0, check.stderr)
+  assert.match(check.stdout, /simulator/)
+  assert.match(check.stdout, /apk/)
+  const fail = run('--check')
+  assert.equal(fail.status, 1)
+  assert.match(fail.stderr, /bad.*ios.*BLOOD_ENGINE/)
+  assert.doesNotMatch(fail.stdout + fail.stderr, /private-value/)
+  assert.equal(run('--check', '--apply').status, 1)
+  assert.equal(run('--apply', '--profile', 'internal').status, 1)
+  assert.equal(readFileSync(file, 'utf8'), manifest)
+  assert.equal(readFileSync(config, 'utf8'), profiles)
+  writeFileSync(config, original)
+  assert.equal(run('--check').status, 0)
+})
+
+test('EAS check rejects invalid inheritance, malformed profiles and absent hooks', (t) => {
+  const { run, config, file, app } = example(t)
+  assert.equal(run('--apply').status, 0)
+  for (const build of [
+    {}, [], { a: null }, { a: { extends: 'constructor' } },
+    { a: { extends: 'b' }, b: { extends: 'a' } },
+    { a: { env: { BLOOD_ENGINE: 'native' }, android: { buildType: 'aab' } } },
+    { a: { env: { BLOOD_ENGINE: 'native' }, ios: { simulator: 'false' } } },
+    { a: { env: { BLOOD_ENGINE: 'native' }, ios: { env: [] } } },
+  ]) {
+    writeFileSync(config, JSON.stringify({ build }))
+    const result = run('--check')
+    assert.equal(result.status, 1)
+    assert.match(result.stderr, /eas.json/)
+  }
+  writeFileSync(config, '{"private":"private-value"')
+  assert.doesNotMatch(run('--check').stderr, /private-value/)
+  writeFileSync(config, JSON.stringify({ build: { a: { env: { BLOOD_ENGINE: 'native' } } } }))
+  writeFileSync(file, JSON.stringify(app))
+  assert.match(run('--check').stderr, /eas-build-post-install/)
+})
+
+test('EAS resolves up to five profiles and applies inherited platform overrides last', (t) => {
+  const { run, config, file, app } = example(t)
+  const manifest = { ...app, scripts: { 'eas-build-post-install': 'custom-hook' } }
+  writeFileSync(file, JSON.stringify(manifest))
+  const build = {
+    a: { ios: { env: { BLOOD_ENGINE: 'native' } }, android: { env: { BLOOD_ENGINE: 'native' } } },
+    b: { extends: 'a', env: { BLOOD_ENGINE: 'javascript' } },
+    c: { extends: 'b' }, d: { extends: 'c' }, e: { extends: 'd' }, f: { extends: 'e' },
+  }
+  writeFileSync(config, JSON.stringify({ build }))
+  const result = run('--check', '--profile', 'e')
+  assert.equal(result.status, 0, result.stderr)
+  assert.match(result.stdout, /Custom eas-build-post-install/)
+  assert.match(run('--check', '--profile', 'f').stderr, /five profiles/)
+  writeFileSync(config, JSON.stringify({ build: { bad: { extends: { env: { KEY: 'private-value' } } } } }))
+  assert.doesNotMatch(run('--check').stderr, /private-value/)
+})

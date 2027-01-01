@@ -180,6 +180,18 @@ final class Modules {
         case ("ExpoCamera", "requestCameraPermissionsAsync"), ("ExpoCamera", "getCameraPermissionsAsync"):
             CameraAccess().check(requesting: method == "requestCameraPermissionsAsync", finish: finish)
         #endif
+        case ("linking", "canOpenURL"):
+            guard args.count == 1, let url = URL(string: text), url.scheme != nil else {
+                finish(false, 400, "")
+                return
+            }
+            finish(true, 200, String(UIApplication.shared.canOpenURL(url)))
+        case ("linking", "openSettings"):
+            guard args.isEmpty, let url = URL(string: UIApplication.openSettingsURLString) else {
+                finish(false, 400, "")
+                return
+            }
+            UIApplication.shared.open(url) { ok in finish(ok, ok ? 200 : 0, "") }
         case ("cameraSettings", "open"), ("linking", "openURL"):
             guard let url = URL(string: name == "cameraSettings" ? UIApplication.openSettingsURLString : text) else {
                 finish(false, 400, "")

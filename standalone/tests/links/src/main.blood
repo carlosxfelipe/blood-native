@@ -1,0 +1,39 @@
+namespace app
+
+@derive(Eq, std.Json)
+pub struct State { result: str = "Ready", method: str = "", args: str = "[]" }
+
+@derive(Eq)
+pub enum Msg { Check, Invalid, Settings, Reply(str) }
+
+pub fn on(mut s: State, move msg: Msg, mut _: native.Cmds<Msg>) {
+    match msg {
+        .Check => { s.method = "canOpenURL"; s.args = "[\"bnunregistered:probe\"]" }
+        .Invalid => { s.method = "canOpenURL"; s.args = "[\"relative\"]" }
+        .Settings => { s.method = "openSettings"; s.args = "[]" }
+        .Reply(result) => { s.method = ""; s.result = move result }
+    }
+}
+
+pub fn draw(s: State, mut v: native.View<Msg>) {
+    if !s.method.is_empty() {
+        v.call("probe", "linking", s.method, s.args) { move r => .Reply(if r.ok { r.body.clone() } else { "Error ${r.status}" }) }
+    }
+    let style = native.Style { font_size: 20.0, padding_y: 16.0, color: native.rgb(0x182035) }
+    v.col("page", native.Style { flex: 1.0, padding_top: 120.0, padding_x: 20.0, gap: 18.0, background: native.WHITE }) { v =>
+        v.text("result", s.result, style)
+        v.button("check", "Check link", .Check, style)
+        v.button("invalid", "Invalid link", .Invalid, style)
+        v.button("settings", "App settings", .Settings, style)
+    }
+}
+
+test "invalid links fail and a missing handler is a negative answer" {
+    let t = native.Test.open<State, Msg>(State {}, draw, on)
+    t.tap("page/invalid")
+    t.reply("linking", 400, "")
+    assert t.text("page/result") == "Error 400"
+    t.tap("page/check")
+    t.reply("linking", 200, "false")
+    assert t.text("page/result") == "false"
+}
