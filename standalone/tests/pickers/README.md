@@ -53,7 +53,7 @@ On a Mac with Xcode, JAVA_HOME and ANDROID_HOME, run `standalone/tests/pickers/r
 
 On both devices, select two files with matching names and confirm distinct URLs. Cancel a second request, confirm no stale reply, then reopen the picker. Select a photo and verify pixel dimensions. Navigate away during a large import and confirm that no callback changes the next page. Check that no broad media permission prompt appears.
 
-Run the [sample](sample/src/main.blood) on an iOS simulator with `BLOOD_APP=standalone/tests/pickers/sample standalone/ios/run.sh SIMULATOR_UDID`. On Android use `BLOOD_APP=standalone/tests/pickers/sample standalone/android/run.sh`.
+Run the [sample](sample/src/main.blood) on an iOS simulator with `BLOOD_APP=standalone/tests/pickers/sample standalone/ios/run.sh SIMULATOR_UDID`. On Android, find the device serial with `adb devices` and pass it as the first argument, for example `BLOOD_APP=standalone/tests/pickers/sample standalone/android/run.sh emulator-5586`.
 
 For iPhone hardware, build with `PLASMA_IOS_PLATFORM=iphoneos BLOOD_APP=standalone/tests/pickers/sample standalone/ios/run.sh`. This produces `.build/standalone/device/Tour.app` and exits before installation. Use an Apple development profile matching your team, device and bundle identifier, embed it as `embedded.mobileprovision`, sign the bundle with the corresponding development identity and entitlements, then install it with Xcode’s Devices and Simulators window.
 

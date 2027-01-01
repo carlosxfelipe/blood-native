@@ -410,7 +410,7 @@ final class Renderer: NSObject, UIScrollViewDelegate, UITextFieldDelegate, UITab
         case "setTextAndSelection":
             guard let field = view as? Field, args.count >= 4,
                   let count = args[0] as? Int, count == field.count else { return }
-            if let text = args[1] as? String, field.text != text { field.text = text }
+            if let text = args[1] as? String, field.text?.utf16.elementsEqual(text.utf16) != true { field.text = text }
             guard let start = args[2] as? Int, let end = args[3] as? Int,
                   start >= 0, end >= start else { return }
             let length = field.text?.utf16.count ?? 0
