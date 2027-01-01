@@ -101,7 +101,7 @@ const start = async (os = 'ios') => {
   fake.runnables.main({ rootTag: 1 })
   await says('count 0')
 }
-const drawn = () => app.until(() => app.stats()!.steps, 20_000)
+const drawn = () => app.until(() => app.stats()?.steps ?? 0, 20_000)
 const own = () => fabric.sketch().split('\n').filter((line) => !line.includes('ExpoDomWebView')).join('\n')
 
 beforeEach(() => start())

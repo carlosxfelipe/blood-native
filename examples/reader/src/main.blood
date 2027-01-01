@@ -1,0 +1,81 @@
+namespace app
+
+@derive(Eq, std.Json)
+pub struct Fold { axis: str = "", start: f32 = 0.0, end: f32 = 0.0, span: f32 = 0.0 }
+
+pub struct State { paragraph: i64 = 1, fold: Fold = Fold {} }
+
+@derive(Eq)
+pub enum Msg { Turn(i64), Layout(Fold) }
+
+pub fn on(mut s: State, move msg: Msg, mut cmds: native.Cmds<Msg>) {
+    match move msg {
+        .Turn(delta) => { s.paragraph = std.num.min<i64>(4, std.num.max<i64>(1, s.paragraph + delta)) }
+        .Layout(bounds) => { s.fold = move bounds }
+    }
+}
+
+priv fn passage(n: i64) -> str {
+    match n {
+        1 => "The last ferry left at dusk. From the pier I watched its lantern turn into a star."
+        2 => "At low tide a path appeared, marked with shells that caught the light."
+        3 => "Halfway across I heard a bell. I stopped to count the strokes."
+        _ => "By the fourth, the island was close enough to hear the gulls."
+    }
+}
+
+priv fn page(mut v: native.View<Msg>, key: str, n: i64, box: native.Style, controls: bool) {
+    v.col(key, box) { v =>
+        v.text("number", "THE CROSSING   /   ${n}", native.Style { weight: .Bold, letter_spacing: 1.0 })
+        v.text("story", passage(n), native.Style { font_size: 18.0 })
+        if controls {
+            v.row("turn", native.Style { gap: 12.0 }) { v =>
+                let action = native.Style { padding_y: 12.0, weight: .Semibold }
+                if n > 1 { v.button("back", "Previous", .Turn(-1), action) }
+                if n < 4 { v.button("next", "Next", .Turn(1), action) }
+            }
+        }
+    }
+}
+
+pub fn draw(s: State, mut v: native.View<Msg>) {
+    v.listen("posture", "ReaderPosture", "change", "[]") { move result =>
+        let bounds = std.json.decode<Fold>(result.body) catch { _ => return .Layout(Fold {}) }
+        .Layout(move bounds)
+    }
+    let x = v.env.left
+    let y = v.env.top
+    let w = v.env.width - x - v.env.right
+    let h = v.env.height - y - v.env.bottom
+    let across = s.fold.axis == "vertical"
+    let span = if across { v.env.width } else { v.env.height }
+    let a = s.fold.start - if across { x } else { y }
+    let b = s.fold.end - if across { x } else { y }
+    let remaining = if across { w } else { h } - b
+    let split = (across || s.fold.axis == "horizontal") && span == s.fold.span && a >= 224.0 && b >= a && remaining >= 224.0
+    let base = native.Style { position: .Absolute, left: x, top: y, width: w, height: h, padding: 18.0, gap: 14.0, justify: .Center }
+    v.col("reader", native.Style { flex: 1.0 }) { v =>
+        let first = if !split { base } else if across { native.Style { width: a, ..base } } else { native.Style { height: a, ..base } }
+        page(mut v, "current", s.paragraph, first, true)
+        if split && s.paragraph < 4 {
+            let second = if across { native.Style { left: x+b, width: remaining, ..base } } else { native.Style { top: y+b, height: remaining, ..base } }
+            page(mut v, "next", s.paragraph+1, second, false)
+        }
+    }
+}
+
+test "the paragraph stays put through book, tabletop and flat postures" {
+    let t = native.Test.open_in<State, Msg>(State {}, native.Env { width: 800.0, height: 600.0 }, draw, on)
+    assert !t.has("reader/next/story")
+    t.tap("reader/current/turn/next")
+    t.emit("ReaderPosture", "change", "{\"axis\":\"vertical\",\"start\":350,\"end\":380,\"span\":800}")
+    assert t.text("reader/next/story") == passage(3)
+    t.emit("ReaderPosture", "change", "{\"axis\":\"horizontal\",\"start\":290,\"end\":320,\"span\":600}")
+    assert t.text("reader/current/story") == passage(2)
+    assert t.has("reader/next/story")
+    t.emit("ReaderPosture", "change", "{\"axis\":\"vertical\",\"start\":350,\"end\":380,\"span\":600}")
+    assert !t.has("reader/next/story")
+    t.emit("ReaderPosture", "change", "null")
+    assert t.text("reader/current/story") == passage(2)
+    assert !t.has("reader/next/story")
+}

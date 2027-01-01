@@ -1,0 +1,9 @@
+{
+  "expo": {
+    "name": "Reader",
+    "slug": "fold-reader",
+    "orientation": "default",
+    "ios": { "supportsTablet": true },
+    "plugins": ["blood-native"]
+  }
+}
