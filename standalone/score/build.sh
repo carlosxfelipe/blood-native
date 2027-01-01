@@ -20,6 +20,10 @@ compile() {
     codesign -f -s - "$out/$bundle"
 }
 
-compile iphonesimulator ios17.4 libphone Score.app/PlugIns/Matches.appex Widgets.swift -application-extension
+compile iphonesimulator ios17.4 libphone Score.app/PlugIns/Matches.appex Widgets.swift -application-extension -Xlinker -e -Xlinker _NSExtensionMain
+symbols="$(xcrun nm "$out/Score.app/PlugIns/Matches.appex/Matches")"
+grep -Eq ' U _NSExtensionMain$' <<< "$symbols"
+grep -Eq ' T _main$' <<< "$symbols"
 compile iphonesimulator ios17.4 libphone Score.app App.swift
+codesign --verify --deep "$out/Score.app"
 compile watchsimulator watchos10.4 watchscore Wrist.app App.swift
