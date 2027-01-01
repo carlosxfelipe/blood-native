@@ -13,6 +13,19 @@ python standalone/desktop/build.py standalone/desktop/form
 
 Use python3 if needed. With Bash you can also run `standalone/plasma desktop examples/counter`. Close the first window before starting the next app.
 
+## Change the window title or size
+
+Form adds “Notifications paused” to the native title bar when you toggle the switch. Turning the switch off restores the launch title. The window manager keeps its own controls.
+
+```blood
+let title = if s.quiet { "[{\"title\":\"Form — Notifications paused\"}]" } else { "[{\"title\":null}]" }
+v.call("window", "desktop", "configureWindow", title) { move _ => .Titled }
+```
+
+Pass one object with a single-line `title`, a pair of integer `width` and `height` values, or both. A `null` title restores the launch title. Omit the size to preserve a manual resize. For instance, `[{"width":800,"height":500}]` requests an 800 by 500 window without changing the title.
+
+The host validates every option before applying the request. It returns 400 for invalid options or dimensions outside Tk’s window limits, 500 if Tk reports an error, and 200 with an empty body when Tk accepts the request. The operating system controls the final size.
+
 ## Package for the current system
 
 Install the packager in a virtual environment with `python -m pip install -r standalone/desktop/requirements.txt`. Choose a new output path.

@@ -10,10 +10,11 @@ pub struct State {
 }
 
 @derive(Eq)
-pub enum Msg { Name(str), Quiet(bool), Submit, Reset, Choose(str), Chosen(bool, str) }
+pub enum Msg { Name(str), Quiet(bool), Submit, Reset, Titled, Choose(str), Chosen(bool, str) }
 
 pub fn on(mut s: State, move msg: Msg, mut cmds: native.Cmds<Msg>) {
     match msg {
+        .Titled => {}
         .Name(value) => { s.name = value.clone() }
         .Quiet(value) => { s.quiet = value }
         .Submit => { s.quiet = true }
@@ -33,6 +34,8 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: native.Cmds<Msg>) {
 }
 
 pub fn draw(s: State, mut v: native.View<Msg>) {
+    let title = if s.quiet { "[{\"title\":\"Form — Notifications paused\"}]" } else { "[{\"title\":null}]" }
+    v.call("window", "desktop", "configureWindow", title) { move _ => .Titled }
     if !s.choosing.is_empty() {
         let args = if s.choosing == "revealFile" {
             "[${std.json.encode(s.result)}]"

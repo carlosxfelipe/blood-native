@@ -35,6 +35,44 @@ class FieldTests(unittest.TestCase):
         self.assertEqual(entry_index(field, 10), 3)
 
 
+class WindowOptionsTests(unittest.TestCase):
+    def setUp(self):
+        self.root = Mock()
+        self.root.title.return_value = "Notes"
+        self.root.minsize.return_value = (320, 260)
+        self.root.maxsize.return_value = (1920, 1080)
+        self.runtime = Mock(dialogs={}, timer_requests=[], dirty=False, focus_requests=[])
+        self.window = Window(self.root, self.runtime)
+        self.runtime.answer_dialog.side_effect = lambda token, *_: self.runtime.dialogs.pop(token)
+        self.root.reset_mock()
+
+    def request(self, args, status):
+        self.runtime.dialogs[5] = ("configureWindow", json.dumps(args))
+        self.window.prompt()
+        self.assertEqual(self.runtime.answer_dialog.call_args.args[:2], (5, status))
+
+    def test_title_and_restore_without_resizing(self):
+        self.request([{"title": "café — 文"}], 200)
+        self.root.title.assert_called_once_with("café — 文")
+        self.request([{"title": None}], 200)
+        self.root.title.assert_called_with("Notes")
+        self.root.geometry.assert_not_called()
+
+    def test_size_without_renaming(self):
+        self.request([{"width": 800, "height": 500}], 200)
+        self.root.geometry.assert_called_once_with("800x500")
+        self.root.title.assert_not_called()
+
+    def test_reject_before_changing_window(self):
+        for values in [[], [{}], [{"title": "Notes"}, {}], [{"title": " "}], [{"title": "a\nb"}],
+                       [{"title": "\udcff"}], [{"width": 800}], [{"height": 400}], [{"width": True, "height": 500}],
+                       [{"title": "Changed", "width": 2500, "height": 500}], [{"width": 500, "height": 0}],
+                       [{"width": 500.0, "height": 500}], [{"other": "value"}]]:
+            self.request(values, 400)
+        self.root.title.assert_not_called()
+        self.root.geometry.assert_not_called()
+
+
 class DialogTests(unittest.TestCase):
     @patch("window.filedialog.askopenfilenames")
     def test_multiple(self, picker):
