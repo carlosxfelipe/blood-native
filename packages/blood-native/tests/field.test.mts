@@ -8,7 +8,13 @@ class FakeElement {
   attributes = new Map<string, string>()
   children: FakeElement[] = []
   firstElementChild = null
-  style = {}
+  style = {
+    values: new Map<string, string>(),
+    setProperty(name: string, value: string) {
+      if (value) this.values.set(name, value)
+      else this.values.delete(name)
+    },
+  }
   listeners = new Map<string, (event?: any) => void>()
   text = ''
   selectionStart = 0
@@ -112,6 +118,25 @@ test('the browser knows what a field is for, until it is for nothing', (t) => {
   assert.deepEqual(shown(t, 'autocomplete', purposes.map((textContentType) => ({ textContentType }))), [
     'username', 'current-password', 'new-password', 'email', 'one-time-code', undefined,
   ])
+})
+
+test('autofill follows field colors and clears overrides on the same input', (t) => {
+  const { dom, root, field } = preview(t)
+  const light = dom.cloneNodeWithNewProps(field, { textContentType: 'username', color: 0xff221100 })
+  dom.completeRoot(1, [light])
+  const input = root.children[0]
+  const styles = input.style.values
+  assert.equal(styles.get('--autofill-ink'), 'rgba(34,17,0,1)')
+  assert.equal(styles.has('--autofill-background'), false)
+  const dark = dom.cloneNodeWithNewProps(light, { color: 0xffffffff, backgroundColor: 0xff112233 })
+  dom.completeRoot(1, [dark])
+  assert.equal(styles.get('--autofill-ink'), 'rgba(255,255,255,1)')
+  assert.equal(styles.get('--autofill-background'), 'rgba(17,34,51,1)')
+  dom.completeRoot(1, [dom.cloneNodeWithNewProps(dark, { color: null, backgroundColor: null })])
+  assert.equal(root.children[0], input)
+  assert.equal(input.attributes.get('autocomplete'), 'username')
+  assert.equal(styles.has('--autofill-ink'), false)
+  assert.equal(styles.has('--autofill-background'), false)
 })
 
 const typing = (t: TestContext) => {
