@@ -70,10 +70,11 @@ const builtIn: Record<string, Method> = {
       (error) => answer(false, 0, text(error)),
     )
   },
-  'alert.ask'([title, message, given], answer) {
+  'alert.ask'([title, message, given, scheme], answer) {
     const choices: [string, string][] = given.length > 0 ? given : [['OK', 'cancel']]
     const box = document.createElement('dialog')
     box.className = 'bn-ask'
+    if (scheme === 'light' || scheme === 'dark') box.style.colorScheme = scheme
     const id = `bn-ask-${++question}`
     const heading = document.createElement('b')
     heading.id = `${id}-title`
