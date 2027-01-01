@@ -45,12 +45,17 @@ with tempfile.TemporaryDirectory() as tmp:
         'widgetDisabled': True,
     }
     assert b'Only for a game' not in result and profile.read_bytes() == before
-    text = subprocess.check_output([plasma, 'expo', tmp, '--profile', profile], text=True)
-    assert 'camera, database' in text and 'camera, microphone' in text and 'widget' in text
+    summary = [plasma, 'expo', tmp, '--profile', profile]
+    lines = subprocess.check_output(summary, text=True).splitlines()
+    assert 'Suggested kits absent from profile: camera, database' in lines
+    assert 'Undeclared permissions to review: camera, microphone' in lines
+    warning = 'Review expo-widgets usage. The target widget is disabled.'
+    assert warning in lines
     profile.write_text(json.dumps({'permissions': dict.fromkeys(['motion', 'camera', 'microphone'], 'Needed'), 'widget': True}))
     assert json.loads(subprocess.check_output(compare))['profile'] == {
         'missingKits': [], 'undeclaredPermissions': [], 'widgetDisabled': False,
     }
+    assert warning not in subprocess.check_output(summary, text=True)
     profile.write_text('{"kits":["unknown"]}')
     assert subprocess.run(compare, capture_output=True).returncode == 2
     assert 'profile' not in json.loads(subprocess.check_output(command))
