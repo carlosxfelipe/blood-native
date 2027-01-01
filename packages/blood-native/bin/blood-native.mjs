@@ -61,7 +61,6 @@ const commands = {
     })
     if (values.ios && values.android) throw new Error('Choose either --ios or --android.')
     const args = ['start']
-    // Expo's --offline flag forces LAN and conflicts with --localhost.
     if (values.offline) args.push('--localhost')
     if (values.ios) args.push('--ios')
     if (values.android) args.push('--android')
