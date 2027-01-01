@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process'
 import { cpSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import { pathToFileURL } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { stripVTControlCharacters } from 'node:util'
 
 const APPS: Record<string, { file: string; text: string }> = {
@@ -42,7 +42,7 @@ const [name = 'tour', saves = '10', ...expoArgs] = process.argv.slice(2)
 const app = APPS[name]
 if (!app || !(Number(saves) > 0)) throw new Error(`Use: npm run save -- <${Object.keys(APPS).join('|')}> <saves> [options of expo start]`)
 
-const root = pathToFileURL(mkdtempSync(new URL('save-app-', import.meta.url)) + '/')
+const root = pathToFileURL(mkdtempSync(fileURLToPath(new URL('save-app-', import.meta.url))) + '/')
 const inApp = (path: string) => new URL(path, root)
 process.on('exit', () => rmSync(root, { recursive: true, force: true }))
 cpSync(new URL(`../${name}/`, import.meta.url), root, {
