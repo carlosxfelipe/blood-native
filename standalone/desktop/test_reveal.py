@@ -34,6 +34,9 @@ class RevealTests(unittest.TestCase):
                      [str(self.file.parent)], [str(self.file) + ".missing"]]:
             self.request(args)
             self.assertEqual(self.runtime.answer_dialog.call_args.args[:2], (3, 400))
+        with patch.object(Path, "is_file", return_value=True):
+            self.request([str(self.file) + "\udcff"])
+            self.assertEqual(self.runtime.answer_dialog.call_args.args[:2], (3, 400))
         launch.assert_not_called()
 
     @patch("window.start_reveal")

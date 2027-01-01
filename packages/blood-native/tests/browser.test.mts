@@ -250,6 +250,8 @@ test('browser paste only reads on request and reports denied access', async (t) 
   const call = (method: string, args = '[]') => new Promise((resolve) =>
     services.call('clipboard', method, args, (...reply) => resolve(reply)))
   assert.equal((await call('hasText') as unknown[])[1], 404)
+  assert.deepEqual(await call('read', '{"length":0}'), [false, 400, ''])
+  assert.deepEqual(await call('copy', '{"length":1,"0":"text"}'), [false, 400, ''])
   assert.equal(reads, 0)
   assert.deepEqual(await call('read'), [true, 200, 'ready'])
   assert.deepEqual(await call('read'), [false, 0, 'denied'])

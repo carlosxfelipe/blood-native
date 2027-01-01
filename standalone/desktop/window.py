@@ -69,6 +69,10 @@ def enable_drops(root, callback):
 def local_file(path):
     if not isinstance(path, str) or path.replace("\\", "/").startswith("//") or "\0" in path:
         return False
+    try:
+        path.encode("utf-8")
+    except UnicodeEncodeError:
+        return False
     item = Path(path)
     return item.is_absolute() and item.is_file()
 

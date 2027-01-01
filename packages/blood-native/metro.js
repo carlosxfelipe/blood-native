@@ -104,8 +104,8 @@ async function start(root, output, options) {
   let timer
   for (const folder of inRepository ? [project.app, libraryRoot()] : [project.app]) {
     watchFolder(folder, (name) => {
-      if (!name?.endsWith('.blood')) return
       cache.changed()
+      if (!name?.endsWith('.blood')) return
       clearTimeout(timer)
       timer = setTimeout(build, 40)
     }, (error) => say(String(error?.stack ?? error)))

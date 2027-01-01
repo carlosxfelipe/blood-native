@@ -57,14 +57,14 @@ const builtIn: Record<string, Method> = {
     )
   },
   'clipboard.copy'(args, answer) {
-    if (args.length !== 1 || typeof args[0] !== 'string') return answer(false, 400, '')
+    if (!Array.isArray(args) || args.length !== 1 || typeof args[0] !== 'string') return answer(false, 400, '')
     navigator.clipboard.writeText(args[0]).then(
       () => answer(true, 200, ''),
       (error) => answer(false, 0, text(error)),
     )
   },
   'clipboard.read'(args, answer) {
-    if (args.length !== 0) return answer(false, 400, '')
+    if (!Array.isArray(args) || args.length !== 0) return answer(false, 400, '')
     navigator.clipboard.readText().then(
       (value) => answer(true, 200, value),
       (error) => answer(false, 0, text(error)),
