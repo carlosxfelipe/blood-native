@@ -155,12 +155,15 @@ Open `firstapp/src/main.blood` to edit the counter and run the command again. Th
 Use Blood 0.0.30. Each target compiles the layout package from this checkout. Android downloads ZXing Core 3.5.3 from Maven Central and verifies its SHA-256 for QR decoding.
 
 * **iOS** requires Apple silicon, Xcode and a booted arm64 iPhone simulator with iOS 17.4 or later.
-* **Android** requires JDK 21, SDK platform 36, build tools 36.0.0, platform tools, the NDK (tested with 27.1.12297006), zip and an arm64 emulator. To override discovery, set `JAVA_HOME`, `ANDROID_HOME` and `ANDROID_NDK_HOME`. Pass the emulator serial from `adb devices`.
+* **Android** requires JDK 21, SDK platform 36, build tools 36.0.0, platform tools, the NDK (tested with 27.1.12297006), zip and an arm64 emulator. To override discovery, set `JAVA_HOME`, `ANDROID_HOME` and `ANDROID_NDK_HOME`.
 
-From the repository root, choose one of these commands.
+List running targets with `plasma devices ios` or `plasma devices android`. Add `--json` for an array of objects with `id` and `name`. The list includes booted iOS simulators and connected Android emulators. It skips watches, offline emulators and physical phones. It does not check the CPU or OS version.
+
+When one target is running on the chosen platform, `plasma run` and `plasma watch` use its ID. With none or several they stop before compiling. On Android, a supplied serial takes priority over `ANDROID_SERIAL`, which takes priority over discovery.
 
 ```sh
 plasma run ios
+plasma run android
 plasma run android examples/tour emulator-5580
 ```
 
