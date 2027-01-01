@@ -59,7 +59,6 @@ class Runtime:
         self.nodes = {}
         self.listeners = {}
         self.names = {}
-        self.typed = 0
         self.timer_requests = []
         self.dialogs = {}
         self.dirty = True
@@ -150,7 +149,7 @@ class Runtime:
                 command = self.names[out.word()] if op == 9 else out.string()
                 args = json.loads(out.string())
                 if command == "setTextAndSelection":
-                    self.nodes[slot]["props"]["text"] = args[1]
+                    self.set_text_and_selection(slot, args)
                 elif command in ("focus", "blur"):
                     self.focus_requests.append((command, slot))
                 elif command == "setValue":
@@ -226,6 +225,16 @@ class Runtime:
             key, _ = self.listeners[name]
             self.step(pack(3, key, i, 0))
 
+    def set_text_and_selection(self, slot, args):
+        count, text, start, end = args
+        field = self.nodes[slot]
+        if count != field.get("typed", 0):
+            return
+        if text is not None:
+            field["props"]["text"] = text
+        if start >= 0:
+            field["selection"] = (start, max(start, end))
+
     def change(self, i, value):
         if i not in self.nodes:
             return
@@ -235,11 +244,13 @@ class Runtime:
             props["value"] = value
             self.step(pack(3, key, i, 2, 0, 1, float(value)))
         else:
-            self.typed += 1
+            field = self.nodes[i]
+            field.pop("selection", None)
+            field["typed"] = field.get("typed", 0) + 1
             props["text"] = value
             data = value.encode()
             self.step(
-                pack(3, key, i, 3, 1, float(self.typed), 0, 2, len(data))
+                pack(3, key, i, 3, 1, float(field["typed"]), 0, 2, len(data))
                 + data
                 + bytes(-len(data) % 4)
             )

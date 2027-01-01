@@ -1,7 +1,36 @@
 import unittest
 from unittest.mock import Mock, patch
 
-from window import Window
+from runtime import Runtime
+from window import Window, entry_index
+
+
+class FieldTests(unittest.TestCase):
+    def test_stale_selection_does_not_replace_text_or_caret(self):
+        runtime = Runtime.__new__(Runtime)
+        field = {"props": {}}
+        runtime.nodes = {1: field}
+        runtime.listeners = {"topChange": (7, [])}
+        runtime.step = Mock()
+        runtime.change(1, "bload")
+        runtime.set_text_and_selection(1, [1, None, 1, 3])
+        self.assertEqual(field["props"]["text"], "bload")
+        self.assertEqual(field["selection"], (1, 3))
+        runtime.change(1, "blooad")
+        self.assertNotIn("selection", field)
+        runtime.set_text_and_selection(1, [2, None, 4, 4])
+        runtime.set_text_and_selection(1, [1, "BLOAD", 1, 3])
+        self.assertEqual(field["props"]["text"], "blooad")
+        self.assertEqual(field["selection"], (4, 4))
+        self.assertEqual(runtime.step.call_count, 2)
+
+    def test_utf16_offsets(self):
+        field = Mock()
+        field.get.return_value = "a🩸b"
+        field.tk.call.side_effect = lambda _, __, prefix: len(prefix)
+        self.assertEqual(entry_index(field, 2), 1)
+        self.assertEqual(entry_index(field, 3), 2)
+        self.assertEqual(entry_index(field, 10), 3)
 
 
 class DialogTests(unittest.TestCase):

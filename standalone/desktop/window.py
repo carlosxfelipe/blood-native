@@ -52,6 +52,25 @@ def dialog_options(method, args):
     return options
 
 
+def entry_index(field, offset):
+    prefix = field.get().encode("utf-16-le")[:offset * 2].decode("utf-16-le", "ignore")
+    return int(field.tk.call("string", "length", prefix))
+
+
+def enable_drops(root, callback):
+    from tkinterdnd2 import TkinterDnD
+    TkinterDnD.require(root)
+    root.tk.call("tkdnd::drop_target", "register", ".", ("DND_Files",))
+    return root.register(callback)
+
+
+def local_file(path):
+    if not isinstance(path, str) or path.replace("\\", "/").startswith("//") or "\0" in path:
+        return False
+    item = Path(path)
+    return item.is_absolute() and item.is_file()
+
+
 class Window:
     def __init__(self, root, runtime):
         self.root = root
@@ -62,6 +81,8 @@ class Window:
         self.size = None
         self.timers = {}
         self.dialog_pending = False
+        self.drop_token = None
+        self.drop_handler = None
         self.error = None
         root.geometry("680x500")
         root.minsize(320, 260)
@@ -97,9 +118,14 @@ class Window:
         return selection
 
     def prompt(self):
-        if self.runtime.dialogs:
-            token = next(iter(self.runtime.dialogs))
+        token = next((t for t in self.runtime.dialogs if t != self.drop_token), None)
+        if token is not None:
             method, args = self.runtime.dialogs[token]
+            if method == "dropFiles":
+                self.wait_for_drop(token, args)
+                self.dialog_pending = False
+                self.schedule()
+                return
             try:
                 arguments = dialog_options(method, args)
             except (ValueError, RecursionError):
@@ -118,8 +144,42 @@ class Window:
         self.dialog_pending = False
         self.schedule()
 
+    def wait_for_drop(self, token, args):
+        try:
+            if json.loads(args) != []:
+                raise ValueError
+            if self.drop_token is not None:
+                self.runtime.answer_dialog(token, 409, "Already waiting for files")
+                return
+            if self.drop_handler is None:
+                self.drop_handler = enable_drops(self.root, self.drop)
+            self.root.tk.call("bind", ".", "<<Drop>>", self.drop_handler + " %D")
+            self.drop_token = token
+        except (ValueError, RecursionError):
+            self.runtime.answer_dialog(token, 400, "Invalid drop options")
+        except (ImportError, RuntimeError, tk.TclError, OSError):
+            self.runtime.answer_dialog(token, 503, "File drops unavailable")
+
+    def drop(self, data):
+        if self.drop_token is None or self.drop_token not in self.runtime.dialogs:
+            return "refuse_drop"
+        try:
+            paths = self.root.tk.splitlist(data)
+            if not paths or not all(local_file(p) for p in paths):
+                return "refuse_drop"
+            body = json.dumps(paths, ensure_ascii=False)
+            body.encode()
+        except (tk.TclError, OSError, ValueError):
+            return "refuse_drop"
+        self.runtime.answer_dialog(self.drop_token, 200, body)
+        self.schedule()
+        return "copy"
+
     def schedule(self):
-        if self.runtime.dialogs and not self.dialog_pending:
+        if self.drop_token is not None and self.drop_token not in self.runtime.dialogs:
+            self.root.tk.call("bind", ".", "<<Drop>>", "list refuse_drop")
+            self.drop_token = None
+        if not self.dialog_pending and any(t != self.drop_token for t in self.runtime.dialogs):
             self.dialog_pending = True
             self.root.after_idle(self.prompt)
         for token, delay in self.runtime.timer_requests:
@@ -213,6 +273,7 @@ class Window:
                 state="normal" if props.get("editable", True) else "disabled",
             )
             w.value = value
+            w.requested_selection = node.pop("selection", None)
             w.bind("<FocusIn>", lambda _: self.field_event(i, "topFocus"))
             w.bind("<FocusOut>", lambda _: self.field_event(i, "topBlur"))
             w.bind("<Return>", lambda _: self.field_event(i, "topSubmitEditing"))
@@ -298,6 +359,12 @@ class Window:
         self.runtime.focus_requests.clear()
         if self.field is not None and self.field != target:
             self.field_event(self.field, "topBlur")
+        entry = self.widgets.get(target)
+        if isinstance(entry, tk.Entry) and entry.requested_selection is not None:
+            start, end = (entry_index(entry, offset) for offset in entry.requested_selection)
+            entry.selection_range(start, end)
+            entry.icursor(end)
+            cursor = None
         if target != key:
             if target in self.widgets:
                 self.widgets[target].bind(
@@ -345,6 +412,19 @@ def smoke(window, title):
         for button, label in [("Open file", "café.txt"), ("Multiple", '["a", "b"]'), ("Save as", "Canceled"), ("Folder", "Notes")]:
             find(tk.Button, button).invoke()
             find(tk.Label, label)
+        find(tk.Button, "Drop files").invoke()
+        find(tk.Button, "Cancel drop").invoke()
+        window.root.update()
+        if window.drop_token is not None:
+            raise RuntimeError("Drop listener survived cancellation")
+        find(tk.Button, "Drop files").invoke()
+        find(tk.Button, "Cancel drop")
+        if window.drop_token is None:
+            raise RuntimeError("Drop target unavailable")
+        paths = [sys.executable]
+        if window.root.tk.call(window.drop_handler, tuple(paths)) != "copy":
+            raise RuntimeError("Registered drop handler refused an existing file")
+        find(tk.Label, json.dumps(paths, ensure_ascii=False))
         for letter in "Ada":
             find(tk.Entry).insert("end", letter)
         find(tk.Label, "Welcome, Ada")
@@ -358,7 +438,14 @@ def smoke(window, title):
                 break
         else:
             raise RuntimeError("Field never received focus")
-        field.selection_range(0, 2)
+        slot = window.field
+        count = window.runtime.nodes[slot]["typed"]
+        window.runtime.set_text_and_selection(slot, [count, None, 0, 2])
+        window.runtime.dirty = True
+        window.schedule()
+        field = find(tk.Entry)
+        if field.get() != "Ada" or not field.selection_present() or field.index("sel.last") != 2:
+            raise RuntimeError("Selection command lost the typed name or range")
         window.root.geometry("740x530")
         window.root.after(200, window.root.quit)
         window.root.mainloop()
