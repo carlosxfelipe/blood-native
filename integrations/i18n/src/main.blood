@@ -1,0 +1,42 @@
+namespace app
+
+@derive(Eq, std.Json)
+pub struct State { count: i64 = 1, german: bool = false }
+
+@derive(Eq)
+pub enum Msg { More, Language }
+
+pub fn on(mut s: State, move msg: Msg, mut cmds: native.Cmds<Msg>) {
+    match msg {
+        .More => { if s.count < 99 { s.count += 1 } }
+        .Language => { s.german = !s.german }
+    }
+}
+
+pub fn draw(s: State, mut v: native.View<Msg>) {
+    let tag = if s.german { "de-DE" } else { "en-US" }
+    let locale = i18n.Locale.parse(tag) catch { _ => return }
+    let one = i18n.plural_cardinal_i64(locale, s.count) is .One
+    let noun = if s.german { if one { "Buch" } else { "Bücher" } } else { if one { "book" } else { "books" } }
+    let price = i18n.format_currency_minor(locale, s.count * 499, .EUR, i18n.CurrencyOptions.default())
+    v.col("cart", native.Style { flex: 1.0, align: .Center, justify: .Center, gap: 18.0 }) { v =>
+        v.text("items", "${s.count} ${noun}", native.Style { font_size: 22.0 })
+        v.text("total", price, native.Style { font_size: 36.0, weight: .Bold })
+        v.button("add", if s.german { "Hinzufügen" } else { "Add book" }, .More, native.Style { padding: 14.0 })
+        v.button("language", if s.german { "English" } else { "Deutsch" }, .Language, native.Style { padding: 14.0 })
+    }
+}
+
+test "switch language without resetting the cart" {
+    let t = native.Test.open<State, Msg>(State {}, draw, on)
+    assert t.text("cart/items") == "1 book"
+    assert t.text("cart/total") == "€4.99"
+    t.tap("cart/language")
+    assert t.text("cart/items") == "1 Buch"
+    t.tap("cart/add")
+    assert t.text("cart/items") == "2 Bücher"
+    assert t.text("cart/total") == "9,98 €"
+    t.tap("cart/language")
+    assert t.text("cart/items") == "2 books"
+    assert t.text("cart/total") == "€9.98"
+}

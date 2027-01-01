@@ -93,6 +93,7 @@ pub fn place(i: u64, mut v: native.View<Msg>, look: Look) {
     v.scroll("page", native.Style { flex: 1.0, padding_x: 24.0, padding_top: 32.0, padding_bottom: bottom }) { v =>
         v.text("name", PLACES[i].name, native.Style { font: look.anton, font_size: 46.0, line_height: 60.0, color: look.ink })
         v.text("note", PLACES[i].note, native.Style { font_size: 18.0, line_height: 25.0, color: look.soft, margin_bottom: 18.0 })
+        action(mut v, look, "close", "Close details", .ClosePlace, native.Style { margin_bottom: 18.0, ..look.button() })
         for day in 0..DAYS.len() {
             v.row(DAYS[day], native.Style { justify: .Between, height: 52.0 }) { v =>
                 v.text("day", DAYS[day], native.Style { font_size: 18.0, color: look.ink })

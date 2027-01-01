@@ -10,6 +10,7 @@ pub const N_TABS: u32 = 64
 pub const N_PICTURE: u32 = 128
 pub const N_ACTION: u32 = 256
 pub const N_TEXT_LAYOUT: u32 = 512
+pub const N_HALF_SHEET: u32 = 1024
 
 pub const P_NONE: u32 = 0
 pub const P_TEXT: u32 = 1

@@ -71,8 +71,8 @@ export function openProject(root) {
   const manifest = !existsSync(file) && existsSync(join(root, 'plasma.name')) ? {} : JSON.parse(readFileSync(file, 'utf8'))
   const options = { app: 'src', engine: 'auto', blood: TESTED_BLOOD, ...manifest['blood-native'] }
   if (process.env.BLOOD_ENGINE) options.engine = process.env.BLOOD_ENGINE
-  if (!['auto', 'native', 'javascript'].includes(options.engine)) {
-    throw new Error(`"engine" must be auto, native or javascript, and is ${JSON.stringify(options.engine)}.`)
+  if (!['auto', 'native', 'javascript', 'hidden-browser'].includes(options.engine)) {
+    throw new Error(`"engine" must be auto, native, javascript or hidden-browser, and is ${JSON.stringify(options.engine)}.`)
   }
   if (!/^\d+\.\d+\.\d+$/.test(options.blood)) {
     throw new Error(`"blood" must be a version such as ${TESTED_BLOOD}, and is ${JSON.stringify(options.blood)}.`)

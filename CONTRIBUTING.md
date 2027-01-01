@@ -58,6 +58,14 @@ To see what a new app gets, make one from this folder. It packs the library as n
 node packages/blood-native/bin/blood-native.mjs new ../try-it
 ```
 
+## Check Linux with Android
+
+On one Linux machine, run `npm install`, `npm test` and `node packages/blood-native/bin/blood-native.mjs doctor` at the repository root. Check both compiler lines. A WebAssembly compiler can serve the preview even if it cannot link a Linux test. For that case, use your distribution's clang and libc development files for the tests.
+
+Create `../try-it` as above. In that folder, run `npm run web` and open the printed URL. Stop the server, run `npx expo start` and open the app in Expo Go on an Android phone or emulator. Tap twice. Change “Your app, in Blood” in `src/main.blood` and save. Confirm the new title appears and the count stays at 2. Undo the edit and check both again.
+
+Stop Metro, then run `npx expo run:android --variant release` and check that the installed app opens. Include the distribution, CPU, Node and Blood versions, Android model and version, and the first failing step in [the Linux report](https://github.com/erkamyaman/blood-native/issues/47).
+
 ## Where tests live
 
 - `blood/native/*_tests.blood` test the library in Blood with a small app and a fake screen. Most changes need one here.

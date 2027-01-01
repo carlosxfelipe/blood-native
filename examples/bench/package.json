@@ -6,6 +6,7 @@
   "scripts": {
     "ios": "expo run:ios --configuration Release",
     "measure": "node measure.mts",
+    "save": "node save.mts",
     "test": "blood-native test"
   },
   "dependencies": {

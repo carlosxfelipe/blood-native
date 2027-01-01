@@ -38,6 +38,17 @@ with tempfile.TemporaryDirectory() as tmp:
     assert permissions(manifest) == {'INTERNET','ACCESS_NETWORK_STATE'}
     assert not manifest.findall('uses-feature')
     assert manifest.find('application/receiver') is None
+    assert manifest.find('application/provider') is None
+    generate({'kits':['scanner']}, False)
+    info, manifest = generate({'kits':['scanner'], 'permissions':{'camera':'Scan pages.'}})
+    subprocess.run([sys.executable, root / 'package.py', 'build-kits', app, app, 'ios'], check=True)
+    assert (app / 'scanner.txt').read_text() == 'enabled'
+    assert 'Pickers' not in (app / 'disabled.txt').read_text()
+    provider = manifest.find('application/provider')
+    assert provider.get(android + 'exported') == 'false' and provider.get(android + 'grantUriPermissions') == 'true'
+    generate({})
+    subprocess.run([sys.executable, root / 'package.py', 'build-kits', app, app, 'ios'], check=True)
+    assert (app / 'scanner.txt').read_text() == 'disabled'
     info, manifest = generate({'permissions':{'camera':'Scan codes.', 'location':'Find nearby stops.', 'biometrics':'Unlock notes.', 'notifications':'Send reminders.', 'motion':'Rotate the map.'}})
     assert info['NSFaceIDUsageDescription'] == 'Unlock notes.'
     assert 'CAMERA' in permissions(manifest) and 'POST_NOTIFICATIONS' in permissions(manifest)

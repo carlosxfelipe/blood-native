@@ -1,0 +1,4 @@
+Package {
+    name: "app"
+    deps: [Dep { name: "native", source: .Path { path: "../.blood-native/native" } }, Dep { name: "i18n", source: .Path { path: "../pkg/i18n" } }]
+}

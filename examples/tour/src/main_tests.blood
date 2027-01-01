@@ -507,6 +507,23 @@ test "the back arrow points the way the layout runs" {
     }
 }
 
+test "a place can be closed without a gesture even when the map is covered" {
+    for platform in [native.Platform.Ios, .Android] {
+        let t = native.Test.open_in<State, Msg>(State {}, native.Env { platform, bottom: 32.0 }, draw, on)
+        t.reply("fonts", 200, "")
+        t.tap("nav/home/cover/start")
+        t.tap("nav/home/page/15")
+        t.tap("nav/page/page/map/pin1")
+        t.sheet_detent("nav/place", 1, true)
+        t.tap("nav/page/page/map/pin2")
+        assert t.text("nav/place/page/name") == "Old Town"
+        t.tap("nav/place/page/close")
+        assert !t.has("nav/place")
+        t.tap("nav/page/page/map/pin2")
+        assert t.text("nav/place/page/name") == "Riverside"
+    }
+}
+
 test "the map moves and its drops answer while a place is open" {
     let t = opened()
     t.tap("nav/home/page/15")

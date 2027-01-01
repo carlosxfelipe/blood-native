@@ -4,6 +4,7 @@ pub enum Cmd<Msg> {
     Send { msg: Msg }
     After { ms: f32, msg: Msg }
     Focus { id: Id }
+    SelectText { id: Id, start: u32, end: u32 }
     Blur
     ScrollTo { id: Id, x: f32, y: f32, animated: bool, row: u64 }
     Return { spot: Spot }
@@ -44,6 +45,11 @@ pub fn Cmds.after<Msg>(mut c: Cmds<Msg>, ms: f32, move msg: Msg) { c.list.push(.
 pub fn Cmds.focus<Msg>(mut c: Cmds<Msg>, path: str) {
     let id = c.aim(path)
     c.list.push(.Focus { id })
+}
+
+pub fn Cmds.select_text<Msg>(mut c: Cmds<Msg>, path: str, start: u32, end: u32) {
+    let id = c.aim(path)
+    c.list.push(.SelectText { id, start, end })
 }
 
 pub fn Cmds.blur<Msg>(mut c: Cmds<Msg>) { c.list.push(.Blur) }

@@ -127,7 +127,11 @@ final class Renderer {
             case "focus": v.requestFocus(); ime.showSoftInput(v,0); break;
             case "blur": v.clearFocus(); ime.hideSoftInputFromWindow(v.getWindowToken(),0); break;
             case "setTextAndSelection":
-                if (v instanceof Field) ((Field)v).set(args.optString(1,""),args.optInt(2,-1),args.optInt(3,-1));
+                if (v instanceof Field && args.length() >= 4) {
+                    Field field = (Field)v;
+                    if (args.optInt(0,-1) == field.edits)
+                        field.set(args.isNull(1) ? null : args.optString(1),args.optInt(2,-1),args.optInt(3,-1));
+                }
                 break;
             case "setValue": case "setNativeValue":
                 if (v instanceof Switch) ((Switch)v).setChecked(args.optBoolean(0));
@@ -169,7 +173,7 @@ final class Renderer {
         }
         void set(String text,int start,int end) {
             internal = true;
-            if (!text.contentEquals(getText())) setText(text);
+            if (text != null && !text.contentEquals(getText())) setText(text);
             if (start >= 0 && end >= 0) setSelection(Math.min(start,length()),Math.min(end,length()));
             internal = false;
         }

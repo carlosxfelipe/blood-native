@@ -33,6 +33,7 @@ python3 standalone/package.py build-kits "$app_dir" "$out" ios
 while read -r kit; do
   swift_flags+=(-D "WITHOUT_$kit")
 done < "$out/disabled.txt"
+if grep -Fxq enabled "$out/scanner.txt"; then swift_flags+=(-D WITH_Scanner); fi
 swift_sources=()
 for file in standalone/ios/*.swift; do
   name="${file##*/}"

@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { basename, join, resolve } from 'node:path'
 import { paint } from './color.mjs'
-import { bloodVersion, findBlood, findJdk, findNdk, findWasm2js, findWasmTools, installCommand, jdkVersion, TESTED_BLOOD } from './toolchain.mjs'
+import { bloodVersion, findBlood, findJdk, findNdk, findWasm2js, findWasmTools, installCommand, jdkVersion, onPath, TESTED_BLOOD } from './toolchain.mjs'
 
 const attempt = (run) => {
   try {
@@ -60,6 +60,17 @@ export function examine(say, app = process.cwd()) {
   const wasm = attempt(findWasmTools)
   if (wasm.error) bad('WebAssembly clang', wasm.error.message)
   else good('WebAssembly clang', wasm.value.clang)
+  if (process.platform === 'linux') {
+    const cc = process.env.BLOOD_CC || onPath('clang')
+    const input = '#ifndef __linux__\n#error Expected a Linux target\n#endif\nint main(void) { return 0; }\n'
+    if (cc && spawnSync(cc, ['-x', 'c', '-', '-o', '/dev/null'], { input, timeout: 10000 }).status === 0) {
+      good('Linux test compiler', cc)
+    } else {
+      const command = installCommand('', 'clang')
+      const install = command ? `Run \`${command}\`` : 'Install clang'
+      note('Linux test compiler', `${cc || 'clang'} could not link a Linux program for \`blood test\`. ${install}, check the libc development files and point BLOOD_CC at a Linux compiler.`)
+    }
+  }
   if (findWasm2js().length === 1) good('wasm2js', findWasm2js()[0])
   else {
     const faster = installCommand('binaryen', 'binaryen')

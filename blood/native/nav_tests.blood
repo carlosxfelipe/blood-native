@@ -203,11 +203,11 @@ test "a header button and a swipe both close the screen" {
     assert !u.has("nav/top")
 }
 
-test "only Android listens for sheet detent changes" {
+test "both phones track half sheet detents even when modal" {
     let android = Test.open_in<Nav, NavMsg>(Nav { look: .Sheet, half: true }, Env { platform: .Android }, draw_nav, on_nav)
     assert android.screen.listened.contains("topSheetDetentChanged index isStable")
     let ios = Test.open<Nav, NavMsg>(Nav { look: .Sheet, half: true }, draw_nav, on_nav)
-    assert !ios.screen.listened.contains("topSheetDetentChanged index isStable")
+    assert ios.screen.listened.contains("topSheetDetentChanged index isStable")
 }
 
 test "an Android half sheet returns to its previous detent after the keyboard hides" {
@@ -333,6 +333,7 @@ struct SheetPressState {
     stacked: bool = false
     second: bool = false
     nonmodal: bool = false
+    keep_half: bool = false
     top_nonmodal: bool = false
     outside: u64 = 0
     inside: u64 = 0
@@ -345,7 +346,7 @@ priv fn draw_sheet_press(s: SheetPressState, mut v: View<SheetPressMsg>) {
             if s.timed && !s.shown { v.after("show", 100.0, .Show) }
         }
         if s.shown {
-            v.screen("sheet", Screen { title: "Sheet", presentation: .Sheet, half: s.nonmodal, nonmodal: s.nonmodal }) { v =>
+            v.screen("sheet", Screen { title: "Sheet", presentation: .Sheet, half: s.nonmodal || s.keep_half, nonmodal: s.nonmodal }) { v =>
                 v.on_back(.Done)
                 v.button("inside", "Inside", .Inside, Style {})
                 v.col("disabled", Style {}) { v => v.text("label", "Disabled", Style {}) }
@@ -438,6 +439,21 @@ test "a nonmodal sheet leaves the page behind it bright and in reach" {
         assert t.app.state.outside == 2
         assert t.press_problem.contains("blocked by sheet")
     }
+}
+
+test "a raised iOS half sheet keeps its detent while modality changes" {
+    let t = Test.open_in<SheetPressState, SheetPressMsg>(SheetPressState { nonmodal: true, keep_half: true }, Env { platform: .Ios }, draw_sheet_press, on_sheet_press)
+    t.sheet_detent("nav/sheet", 1, true)
+    t.app.state.nonmodal = false
+    t.step(Wire { words: [EV_REDRAW] })
+    t.app.state.nonmodal = true
+    t.step(Wire { words: [EV_REDRAW] })
+    t.tap("nav/home/outside")
+    assert t.app.state.outside == 0
+    assert t.press_problem.contains("blocked by sheet")
+    t.sheet_detent("nav/sheet", 0, true)
+    t.tap("nav/home/outside")
+    assert t.app.state.outside == 1
 }
 
 test "a nonmodal sheet blocks the page while it is pulled up" {

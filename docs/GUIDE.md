@@ -601,6 +601,7 @@ Things that just happen are commands. `on` gives them to `cmds`:
 ```blood
 cmds.haptic(.Success)
 cmds.focus("nav/add/name")
+cmds.select_text("nav/add/name", 0, 3)
 cmds.blur()
 cmds.scroll_to("nav/home/page", 0.0)
 cmds.open_url("https://example.com")
@@ -951,7 +952,9 @@ test "a long press asks before it removes" {
 }
 ```
 
-A command with a wrong path does nothing on the phone. In a test it fails, and the message has the path in it. That goes for `cmds.focus`, `cmds.scroll_to` and `cmds.scroll_to_row`. The path is looked up after drawing, so a field can be new.
+Use `cmds.select_text(path, start, end)` on a focused field. Offsets count UTF-16 units from zero and the end is exclusive. Equal offsets place the cursor. Offsets past the text stop at its end and an offset inside a surrogate pair moves to its start. A new edit cancels a pending selection for the same field. Selecting text does not send another edit.
+
+A command with a wrong path does nothing on the phone. In a test it fails, and the message has the path in it. That goes for `cmds.focus`, `cmds.select_text`, `cmds.scroll_to` and `cmds.scroll_to_row`. The path is looked up after drawing, so a field can be new.
 
 `Test.open_in` takes an `Env`, for dark mode, Android or a small phone.
 
@@ -997,6 +1000,9 @@ A release build compiles your Blood code to machine code for the phone and links
 | `auto` | JavaScript copy | Native library, or the JavaScript copy after an update over the air | All. The library needs 64-bit ARM, the others run the copy |
 | `native` | Native library until you save a change, then the JavaScript copy | Native library only, and a smaller bundle | Only 64-bit ARM (`arm64-v8a`) |
 | `javascript` | JavaScript copy | JavaScript copy | All |
+| `hidden-browser` | WebAssembly, in a hidden browser on the phone | As `auto` | As `auto` |
+
+`hidden-browser` makes a save faster in Expo, because your code doesn't have to become JavaScript. You still see native views. If the phone can't use it, the JavaScript copy runs. To try it once, start with `BLOOD_ENGINE=hidden-browser npx expo start`. [How it works](ARCHITECTURE.md#the-hidden-browser)
 
 The processors are written into `android/` when Expo makes that folder, so run `npx expo prebuild` again after you change `engine`.
 

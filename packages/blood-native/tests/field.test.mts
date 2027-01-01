@@ -152,6 +152,18 @@ test('an answer to older typing changes neither the text nor the cursor', (t) =>
   assert.deepEqual(answer(2, 'BLOOAD', -1, -1), ['BLOOAD', 4, 4])
 })
 
+test('an older answer cannot collapse a new backward selection or replace its text', (t) => {
+  const { input, edits, answer } = typing(t)
+  input.enter('bload', 3)
+  input.enter('blooad', 4)
+  input.setSelectionRange(2, 4, 'backward')
+  assert.deepEqual(answer(1, 'BLOAD', 3, 3), ['blooad', 2, 4])
+  assert.deepEqual(answer(1, null, 0, 0), ['blooad', 2, 4])
+  assert.equal(input.selectionDirection, 'backward')
+  assert.deepEqual(answer(2, null, 3, 3), ['blooad', 3, 3])
+  assert.deepEqual(edits, ['bload', 'blooad'])
+})
+
 test('a word that is still being composed is changed once it is confirmed', (t) => {
   const { input, edits, answer } = typing(t)
   input.compose('ㅎ')

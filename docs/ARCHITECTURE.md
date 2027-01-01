@@ -34,7 +34,7 @@ A tap sends a message that was already made while drawing. A typed text can't be
 
 ### Fields and switches
 
-Native text fields own their text. Blood counts the field's edits, as React Native does, and sends its own text only when the state holds something else than what was typed. Switches and pull to refresh are set back the same way when `on` refuses a change.
+Native text fields own their text. Blood counts the field's edits, as React Native does, and sends its own text only when the state holds something else than what was typed. A selection carries the edit count and a null text so the field can reject an outdated command without replaying the edit. If two edits arrive in one frame, the second discards the first selection before the render assigns a count. Switches and pull to refresh are set back the same way when `on` refuses a change.
 
 ### Rows of a list
 
@@ -55,6 +55,16 @@ The same Blood sources are compiled in three ways, and all of them speak the wor
 **Why JavaScript at all.** Hermes doesn't run WebAssembly, and Expo Go can't load your machine code. `wasm2js` turns the module into plain JavaScript, which runs in both. It is slower, and fine for writing an app.
 
 **Which one runs.** The bundle and the native library both carry a hash of the Blood sources. In a release build the native library runs if the two hashes are equal. After an update over the air they are not, and the JavaScript copy in the bundle runs. `"engine"` in `package.json` can leave one of them out.
+
+### The hidden browser
+
+With `"engine": "hidden-browser"` an app in development runs its WebAssembly on the phone, so a save doesn't need `wasm2js`. Every Expo app has a small browser view, `@expo/dom-webview`. The host adds an invisible one, and the compiled app runs in a worker of its page. The host sends it steps and draws native views from its operations as always.
+
+- **The answer comes later.** While the worker takes a step, the host keeps what happens and sends it after the answer, in order. Only consecutive scroll, layout or content size events of the same kind on one view collapse to the last update. All touch moves reach Blood so leaving a press can cancel a long press. Events for removed views are dropped.
+- **The quick way back.** On Android a normal message of the view waits for the next frame. So the page answers through `ExpoDomWebViewBridge`, which is not part of the view's API, and with normal messages if that doesn't work.
+- **When it can't run,** the phone asks Metro for the JavaScript copy and says so in the log.
+
+It was tried on Android, not on iOS yet.
 
 ## Building
 
@@ -85,6 +95,7 @@ The app says the same thing for both. These differences are handled in Blood, so
 - **Actions that go away.** Android ignores `null` for `accessibilityActions` and would keep offering the old ones. So Blood sends an empty list instead.
 - **Views of other libraries.** Before the host creates one, it asks Expo or React Native if the app has it. A name that is not there fills the screen with an error in development and ends a released Android app, so the host creates an empty view instead and sends `onMissing`. Fabric knows an Expo view as `ViewManagerAdapter_` and its module, and Expo Go on iOS adds the number of the running app. Without that number the check still says yes and Expo Go ends, so the host builds that name itself and refuses one that is written by hand.
 - **Events of other libraries.** Fabric calls the event of `onPress` `topPress` on both systems, whatever the library calls it inside. A view made for the old architecture sends it only if the prop `onPress` is `true`, so `on_event` sets that too.
+- **Half sheets.** Android reports detent changes so a sheet can return to its previous height when the keyboard closes. An iOS nonmodal half sheet also reports them so tests know when a raised sheet covers the page. Only Android receives a command to change height.
 - **`cmds.animate()` and screens.** React Native's layout animation also fades out whatever leaves the tree, and holds it back until it is gone. A sheet that closes in that step would turn blank first and slide away after. So the step tells the host if a screen comes or goes, and the host leaves that part of the animation out.
 - **Leaving the app.** iOS says `inactive` while something lies over the app, such as Control Center, and `background` when the app is out of sight. That includes the notification center, once it covers the screen. Android has no `inactive`. It says `background` as soon as another activity is in front, such as the share sheet, and nothing for the notifications. Blood counts only `background`, and remembers that the app is away. So it subscribes the first time a view asks and stays subscribed.
 - **Saving on the way out.** In the background a `setTimeout` stands still on Android, and iOS may stop the whole app. So the host writes a waiting save when the app changes its state, and a save that comes in the background at once. `write` of `expo-file-system` is asynchronous and would be too late, so the host uses `writeSync`.
@@ -136,3 +147,7 @@ Both hosts call `bn_wave` once per animation frame. Blood advances the simulatio
 ### Plasma frame scheduling
 
 When the iOS scene or controller becomes inactive, or Android loses window focus or visibility, the host pauses animation callbacks. It keeps one pending frame and resets the animation clock on resume so background time does not advance the spring. Timers and services keep their own lifecycle.
+
+### Paired score sample
+
+[Match score](../standalone/score/README.md) keeps one point history per device. WatchConnectivity can coalesce application context updates, so each side sends its complete local history with a revision. Blood rejects repeated or older revisions. The phone starts a new match by advancing the epoch, invalidating late points from the previous game. The widget calculates its timeline locally so it can advance while the app is closed.

@@ -163,7 +163,7 @@ test "share sends only the share" {
     assert t.called("clipboard", "copy") == ""
 }
 
-test "closing the menu does nothing" {
+test "Back cancels the menu and the same row can reopen it after a reorder" {
     let t = android()
     t.hold("$ITEM/1")
     t.view_event("$ITEM/1/anchor/menu", "onDismissRequest", "{}")
@@ -171,6 +171,12 @@ test "closing the menu does nothing" {
     assert t.called("clipboard", "copy") == ""
     assert t.called("share", "text") == ""
     assert !t.has("$ITEM/done")
+    t.tap("$ITEM/reverse")
+    t.hold("$ITEM/1")
+    choose(mut t, 1, "share")
+    assert t.called("share", "text") == "[\"Bread\"]"
+    assert t.called("clipboard", "copy") == ""
+    assert !t.has("$ITEM/1/anchor")
 }
 
 test "the menu stays with its row when the rows reorder" {

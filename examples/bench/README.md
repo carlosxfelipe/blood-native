@@ -89,3 +89,35 @@ A row, a cell and a search result have the same views and styles in all four. Th
 ## What is not
 
 A real phone, Android and the start of the app. FlashList and LegendList. Memory, because the app only starts its code again between two runs and stays in the same process.
+
+## From a save to the screen
+
+```sh
+npm run save                              # Tour, 10 saves, then 3 compile errors
+npm run save -- counter 5 --ios           # another app, another count, options of expo start
+```
+
+Open the app on the phone if it doesn't open by itself. The script works on a temporary copy in `save-app-*`, so the example stays as it is. Every save has a text that was never compiled before, because Blood keeps what it has built.
+
+The clock is the computer's. It starts when the file is written.
+
+- **build** is the time that Metro's plugin reports.
+- **drawn** is when the app reports its first step after the reload.
+- **frame** is two animation frames after that, when the new text is on the screen.
+
+A compile error is **shown** when the app has taken its views away. The save after it takes the error out again, and `restored` means that the state came back.
+
+Most of the time is the computer's, so close what else is running.
+
+Set `BLOOD_ENGINE` to `hidden-browser` to measure the [hidden browser](../../docs/ARCHITECTURE.md#the-hidden-browser). Only compare runs that were made one after the other.
+
+### Counter on an Android emulator
+
+On an M4 Mac, Blood 0.0.30 and Expo Go 58.0.7 on a Pixel 7 emulator (Android 16, ARM64), these were consecutive runs of `npm run save -- counter 3 --go --localhost`. With localhost, forward Metro's port first with `adb reverse tcp:8081 tcp:8081`.
+
+| BLOOD_ENGINE | Save 1 to frame | Save 2 | Save 3 | Median |
+| --- | ---: | ---: | ---: | ---: |
+| hidden-browser | 1.22 s | 0.61 s | 0.74 s | 0.74 s |
+| javascript | 2.91 s | 2.03 s | 2.40 s | 2.40 s |
+
+Each engine restored state on all three saves and again after each of three deliberate compile errors. The frame measurement includes the time to report back to Metro. Three saves on a small app tell us little about a large app or animation throughput.
