@@ -1,0 +1,13 @@
+appId: dev.bloodnative.score
+---
+- launchApp
+- openLink: bloodscore://match/2
+- tapOn:
+    text: "Open"
+    optional: true
+- assertVisible: "Match 2"
+- openLink: bloodscore://match/2
+- tapOn:
+    text: "Open"
+    optional: true
+- assertVisible: "Match 2"

@@ -29,6 +29,10 @@ A partial match means a related native operation exists. Check each call, permis
 
 For example, `expo-sensors` suggests the devices and services kits. Declare motion access and request a single reading with `sensors.acceleration`, `sensors.gyroscope` or `sensors.magnetometer`. See the [units and error codes](ios/README.md#app-display-and-speech). Both platforms also expose `locale.calendar`, `screen.orientation` and `battery.lowPower`.
 
+## Match score
+
+The optional [Match score example](score/README.md) shares Blood scoring and undo between an iPhone and Apple Watch. It adds a WidgetKit schedule and a Live Activity to the sample iPhone app. Build it separately with Xcode and a paired simulator.
+
 ## Home screen widget
 
 The [widget counter](widget/src/main.blood) publishes a title and value. Start the app, tap **Add one**, then add **widgetcounter** from the home screen widget gallery. Tap the widget to reopen the app. **Clear widget** removes the saved text and leaves an empty widget on the home screen.

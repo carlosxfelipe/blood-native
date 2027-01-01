@@ -1,0 +1,77 @@
+namespace score
+
+@export("score_next")
+pub fn next_match(now: i64, first: i64, second: i64) -> i32 {
+    if first > now { 1 } else if second > now { 2 } else { 0 }
+}
+
+@export("score_tap")
+pub fn tap(history: u64, team: i32) -> u64 {
+    if history == 0 { return 1 }
+    if team == 0 { return if history == 1 { 1 } else { history >> 1 } }
+    if history >= 0x4000000000000000 || (team != 1 && team != 2) { return history }
+    (history << 1) | (team - 1).to_u64()
+}
+
+@export("score_count")
+pub fn count(history: u64, team: i32) -> i32 {
+    let cursor = history
+    let total: i32 = 0
+    while cursor > 1 {
+        if (cursor & 1).to_i32() + 1 == team { total += 1 }
+        cursor = cursor >> 1
+    }
+    total
+}
+
+@export("score_newer")
+pub fn newer(epoch: i64, seen: i64, incoming: i64, revision: i64) -> i32 {
+    if incoming > epoch { 2 } else if incoming == epoch && revision > seen { 1 } else { 0 }
+}
+
+@export("score_select")
+pub fn select(selected: i32, incoming: i32) -> i32 {
+    if incoming == 1 || incoming == 2 { incoming } else { selected }
+}
+
+test "both devices score the same sequence and undo the latest local point" {
+    let phone: u64 = 1
+    let watch: u64 = 1
+    for action in [0i32, 1, 1, 2, 2, 0] {
+        phone = tap(phone, action)
+        watch = tap(watch, action)
+        assert phone == watch
+    }
+    assert count(phone, 1) == 2
+    assert count(phone, 2) == 1
+    assert tap(1, 0) == 1
+    assert tap(0x4000000000000000, 1) == 0x4000000000000000
+}
+
+test "the latest offline score wins once, even after undo and a new match" {
+    let pending = tap(tap(1, 1), 2)
+    let seen: i64 = 0
+    let replica: u64 = 1
+    for revision in [2i64, 2, 1] {
+        if newer(7, seen, 7, revision) == 1 {
+            replica = pending
+            seen = revision
+        }
+    }
+    assert seen == 2
+    assert count(replica, 1) == 1
+    assert count(replica, 2) == 1
+    assert newer(7, seen, 7, 3) == 1
+    assert count(tap(replica, 0), 2) == 0
+    assert newer(7, seen, 8, 0) == 2
+    assert newer(8, 0, 7, 99) == 0
+}
+
+test "schedule advances on each kickoff and a repeated tap stays on the same match" {
+    assert next_match(0, 0, 0) == 0
+    assert next_match(5, 10, 20) == 1
+    assert next_match(10, 10, 20) == 2
+    assert next_match(20, 10, 20) == 0
+    assert select(select(1, 2), 2) == 2
+    assert select(2, 9) == 2
+}

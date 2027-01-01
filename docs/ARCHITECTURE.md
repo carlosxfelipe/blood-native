@@ -147,3 +147,7 @@ Both hosts call `bn_wave` once per animation frame. Blood advances the simulatio
 ### Plasma frame scheduling
 
 When the iOS scene or controller becomes inactive, or Android loses window focus or visibility, the host pauses animation callbacks. It keeps one pending frame and resets the animation clock on resume so background time does not advance the spring. Timers and services keep their own lifecycle.
+
+### Paired score sample
+
+[Match score](../standalone/score/README.md) keeps one point history per device. WatchConnectivity can coalesce application context updates, so each side sends its complete local history with a revision. Blood rejects repeated or older revisions. The phone starts a new match by advancing the epoch, invalidating late points from the previous game. The widget calculates its timeline locally so it can advance while the app is closed.
