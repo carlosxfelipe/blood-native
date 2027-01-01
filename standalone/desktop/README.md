@@ -55,7 +55,7 @@ Run `python standalone/desktop/check.py` after installing the packager. On headl
 
 ## Scope
 
-This preview supports rows, columns, labels, buttons, single-line fields and switches. It uses Tk layout and the iOS compatibility value for `v.env.platform`. Avoid branches that assume UIKit is available. Scrolling, animation, gestures, other native service calls and full mobile style parity are outside the preview.
+This preview supports rows, columns, labels, buttons, single-line fields and switches. Use `cmds.select_text(path, start, end)` on a focused field with UTF-16 offsets. Equal offsets place the caret. It uses Tk layout and the iOS compatibility value for `v.env.platform`. Avoid branches that assume UIKit is available. Scrolling, animation, gestures, other native service calls and full mobile style parity are outside the preview.
 
 For multiple files call `v.call("paths", "desktop", "openFiles", "[]")`. Decode the successful body as a JSON array of paths. Cancel returns `[]`. The picker only returns names.
 

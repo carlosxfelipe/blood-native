@@ -52,6 +52,11 @@ def dialog_options(method, args):
     return options
 
 
+def entry_index(field, offset):
+    prefix = field.get().encode("utf-16-le")[:offset * 2].decode("utf-16-le", "ignore")
+    return int(field.tk.call("string", "length", prefix))
+
+
 def enable_drops(root, callback):
     from tkinterdnd2 import TkinterDnD
     TkinterDnD.require(root)
@@ -268,6 +273,7 @@ class Window:
                 state="normal" if props.get("editable", True) else "disabled",
             )
             w.value = value
+            w.requested_selection = node.pop("selection", None)
             w.bind("<FocusIn>", lambda _: self.field_event(i, "topFocus"))
             w.bind("<FocusOut>", lambda _: self.field_event(i, "topBlur"))
             w.bind("<Return>", lambda _: self.field_event(i, "topSubmitEditing"))
@@ -353,6 +359,12 @@ class Window:
         self.runtime.focus_requests.clear()
         if self.field is not None and self.field != target:
             self.field_event(self.field, "topBlur")
+        entry = self.widgets.get(target)
+        if isinstance(entry, tk.Entry) and entry.requested_selection is not None:
+            start, end = (entry_index(entry, offset) for offset in entry.requested_selection)
+            entry.selection_range(start, end)
+            entry.icursor(end)
+            cursor = None
         if target != key:
             if target in self.widgets:
                 self.widgets[target].bind(
@@ -426,7 +438,14 @@ def smoke(window, title):
                 break
         else:
             raise RuntimeError("Field never received focus")
-        field.selection_range(0, 2)
+        slot = window.field
+        count = window.runtime.nodes[slot]["typed"]
+        window.runtime.set_text_and_selection(slot, [count, None, 0, 2])
+        window.runtime.dirty = True
+        window.schedule()
+        field = find(tk.Entry)
+        if field.get() != "Ada" or not field.selection_present() or field.index("sel.last") != 2:
+            raise RuntimeError("Selection command lost the typed name or range")
         window.root.geometry("740x530")
         window.root.after(200, window.root.quit)
         window.root.mainloop()
