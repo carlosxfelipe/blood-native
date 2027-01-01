@@ -77,7 +77,7 @@ Use the same initial state, environment and recording wrapper on replay. The act
 
 The two export formats serve different purposes. Keep `saved` for Blood's `replay_taps`. For the [replay CLI](REPLAY.md), use `trace`, which includes the platform and a visible text expectation. The example sets the expected count to zero to reproduce the frozen counter rule. A nonzero result is deliberate here. Use synthetic view keys and text, and review a trace before sharing it.
 
-From the repository root, try the Android trace produced by the example with Blood 0.0.28.
+From the repository root, try the Android trace produced by the example with Blood 0.0.29.
 
 ```sh
 printf '%s\n' '{"version":1,"steps":[["tap","screen/buttons/more"]],"platform":"Android","expect":["screen/count","0"]}' \
@@ -85,3 +85,17 @@ printf '%s\n' '{"version":1,"steps":[["tap","screen/buttons/more"]],"platform":"
 ```
 
 The command exits 1 and reports that the counter shows 1 instead of 0. Change the expected text to `"1"` and rerun it to check the passing case.
+
+## Check the size of a list window
+
+Use `t.drawn_rows("rows")` in a headless test to count the row containers in a list or measured feed. A row with several children counts once. The count includes buffered rows and, during a long jump, both the starting and destination windows. Missing paths, empty lists and ordinary scroll views return zero. Pair the count with `t.has` for a row that must be present.
+
+For example, a list of one million 50-point rows with 900 points of top padding and a 400-point viewport can check the middle of its data like this.
+
+```blood
+t.scroll_to("rows", 25_000_900.0)
+assert t.has("rows/500000") && t.has("rows/500007")
+assert t.drawn_rows("rows") <= 17
+```
+
+The [headless list tests](../blood/native/list_tests.blood) check both iOS and Android configurations. Choose a bound for your own row height, viewport and lookahead. This measures the Blood view tree. Use a device to measure frame time or memory.

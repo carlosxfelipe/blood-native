@@ -35,6 +35,7 @@ priv fn View.draw_feed<Msg>(mut v: View<Msg>, key: str, count: u64, guess: |u64|
     let id = v.id(key)
     let s = v.between_bars(s)
     let list = v.open_scroll(key, s, ScrollOptions {}, false)
+    v.tree.nodes[list.to_u64()].flags |= F_FEED
     defer v.close()
     v.needs |= N_LAYOUT
     v.set_bool(list, K_ON_LAYOUT, true)

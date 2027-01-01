@@ -35,7 +35,7 @@ export function checkBindings(project, names) {
   const manifest = JSON.parse(readFileSync(join(project, 'package.json'), 'utf8'))
   return Array.from(new Set(names), name => {
     const { file, label, source, dependency } = describeBinding(name, project)
-    const declared = Boolean(manifest.dependencies?.[dependency] || manifest.optionalDependencies?.[dependency])
+    const declared = Object.hasOwn(manifest.dependencies ?? {}, dependency) || Object.hasOwn(manifest.optionalDependencies ?? {}, dependency)
     const stat = lstatSync(file, { throwIfNoEntry: false })
     let status = 'missing'
     if (stat && !stat.isFile()) status = 'not a regular file'

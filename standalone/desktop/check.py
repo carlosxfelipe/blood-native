@@ -10,6 +10,7 @@ def run(*args):
 
 root = Path(__file__).resolve().parents[2]
 build = root / "standalone/desktop/build.py"
+run(sys.executable, build.with_name("test_window.py"))
 with tempfile.TemporaryDirectory() as folder:
     for source in ("examples/counter", "standalone/desktop/form"):
         app = root / source

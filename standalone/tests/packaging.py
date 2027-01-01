@@ -135,6 +135,40 @@ with tempfile.TemporaryDirectory() as tmp:
         assert report['largest'][0]['name'] in ('AndroidManifest.xml', 'Info.plist')
         over = subprocess.run(cmd + [str(size-1)], capture_output=True)
         assert over.returncode == 1 and over.stderr == b'Over budget by 1 byte\n'
+    before = Path(tmp) / 'Before.apk'
+    with ZipFile(before, 'w') as archive:
+        archive.writestr('AndroidManifest.xml', b'a')
+        archive.writestr('assets/old', b'gone')
+    with ZipFile(apk, 'a') as archive:
+        archive.writestr('assets/new', b'present')
+    cmd = [root / 'plasma', 'size', apk, '--baseline', before]
+    change = apk.stat().st_size - before.stat().st_size
+    assert change == 5
+    result = subprocess.run(cmd + ['--json', '--max-growth-bytes', '5'], capture_output=True, check=True)
+    diff = json.loads(result.stdout)['comparison']
+    assert diff['bytes'] == 5 and diff['unpacked'] == 5
+    assert diff['percent'] == round(500 / before.stat().st_size, 2)
+    assert diff['files'] == [{'name':'assets/new', 'bytes':7}, {'name':'assets/old', 'bytes':-4},
+                             {'name':'AndroidManifest.xml', 'bytes':2}]
+    over = subprocess.run(cmd + ['--max-growth-bytes', '4'], capture_output=True)
+    assert over.returncode == 1 and b'Over budget by 1 byte' in over.stderr and b'assets/old' in over.stdout
+    old = Path(tmp) / 'Before.app'
+    old.mkdir()
+    (old / 'Info.plist').write_bytes(info)
+    (old / 'Test').write_bytes(b'1234567')
+    cmd = [root / 'plasma', 'size', app, '--baseline', old, '--json']
+    result = subprocess.run(cmd + ['--max-growth-bytes', '0'], capture_output=True, check=True)
+    diff = json.loads(result.stdout)['comparison']
+    assert diff['bytes'] == -4 and diff['files'] == [{'name':'Test','bytes':-4}]
+    result = subprocess.run(cmd + ['--max-bytes', '1', '--max-growth-bytes', '0'], capture_output=True)
+    assert result.returncode == 1
+    for args in [['--baseline', apk], ['--max-growth-bytes', '1'], ['--baseline', old, '--max-growth-bytes', '-1']]:
+        bad = subprocess.run([root / 'plasma', 'size', app, *args], capture_output=True)
+        assert bad.returncode == 2 and b'Traceback' not in bad.stderr
+    same = subprocess.run([root / 'plasma', 'size', apk, '--baseline', apk, '--json', '--max-growth-bytes', '0'],
+                          capture_output=True, check=True)
+    changes = json.loads(same.stdout)['comparison']
+    assert changes['percent'] == 0 and not changes['files']
     apk.write_bytes(b'invalid')
     (app / 'Info.plist').write_bytes(b'<?xml broken')
     for artifact in (apk, app, Path(tmp) / 'missing.apk'):
