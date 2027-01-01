@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { basename, join, resolve } from 'node:path'
+import { listBindings } from './add.mjs'
 import { paint } from './color.mjs'
 import { bloodVersion, findBlood, findJdk, findNdk, findWasm2js, findWasmTools, installCommand, jdkVersion, onPath, TESTED_BLOOD } from './toolchain.mjs'
 
@@ -18,7 +19,7 @@ const firstLine = (command, args) => {
   return status === 0 ? stdout.split('\n')[0].trim() : null
 }
 
-const nativePackages = ['expo-camera', 'expo-video', 'react-native-webview']
+const nativePackages = [...new Set([...listBindings().map(entry => entry.dependency), 'react-native-webview'])]
 
 const hasPackageManifest = (fromDependency, name, manifest) => {
   const expected = new Set()
@@ -93,6 +94,8 @@ export function examine(say, app = process.cwd()) {
       if (!attempt(() => fromDependency.resolve(name)).error) good(name, 'JavaScript package found; check the native build on a phone')
       else if (hasPackageManifest(fromDependency, name, manifest.value)) {
         note(name, `package manifest found, Node entry not resolved; if incomplete, run \`npx expo install ${name}\`; check the native build on a phone`)
+      } else if (Object.hasOwn(manifest.value.optionalDependencies ?? {}, name)) {
+        note(name, 'optional package is not installed')
       } else bad(name, `declared but not installed; run \`npx expo install ${name}\``)
     }
   }

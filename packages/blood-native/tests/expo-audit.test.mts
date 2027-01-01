@@ -126,3 +126,41 @@ test('Expo version checks use the local SDK and installed packages, including ho
   writeFileSync(index, '[]')
   assert.equal(run().status, 1)
 })
+
+test('Expo install exclusions apply to mismatches only while the SDK recommendation matches', t => {
+  const root = mkdtempSync(join(tmpdir(), 'expo exclusions '))
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  for (const name of ['expo', '@expo/ui', 'react-native']) {
+    const dir = join(root, 'node_modules', name)
+    mkdirSync(dir, { recursive: true })
+    writeFileSync(join(dir, 'package.json'), JSON.stringify({ name, version: '58.1.0' }))
+  }
+  const index = join(root, 'node_modules/expo/bundledNativeModules.json')
+  const ranges = { '@expo/ui': '~58.2.1', 'react-native': '0.88.2' }
+  writeFileSync(index, JSON.stringify(ranges))
+  const run = (exclude: unknown, ...args: string[]) => {
+    writeFileSync(join(root, 'package.json'), JSON.stringify({
+      dependencies: { '@expo/ui': '*', 'react-native': '*' },
+      expo: { install: { exclude } },
+    }))
+    return spawnSync(process.execPath, [cli, 'expo-audit', '--project', root, '--versions', ...args], { encoding: 'utf8' })
+  }
+  const rules = ['@expo/ui@^58.2.0', 'react-native@0.88.2']
+  const result = run(rules, '--json')
+  assert.equal(result.status, 0, result.stderr)
+  assert.deepEqual(JSON.parse(result.stdout).packages.map((item: { status: string }) => item.status), ['excluded', 'excluded'])
+  assert.match(run(['@expo/ui', 'react-native']).stdout, /@expo\/ui.*excluded/)
+  for (const rule of ['@expo/ui@~58.2.2', '@expo/ui@58.2.1', '@expo/ui@latest', '@expo/ui@^58.1.0 <58.2']) {
+    assert.equal(run(['@expo/ui', rule, 'react-native']).status, 1)
+  }
+  assert.match(run('react-native').stderr, /expo\.install\.exclude/)
+  assert.match(run([42]).stderr, /expo\.install\.exclude/)
+  writeFileSync(index, JSON.stringify({ ...ranges, '@expo/ui': '~59.0.0' }))
+  assert.equal(run(rules).status, 1)
+  writeFileSync(index, JSON.stringify({ ...ranges, '@expo/ui': '59.0.0-beta.1' }))
+  assert.equal(run(['@expo/ui', 'react-native']).status, 0)
+  writeFileSync(index, JSON.stringify({ ...ranges, '@expo/ui': '58.1.0' }))
+  assert.match(run(['@expo/ui', 'react-native']).stdout, /@expo\/ui.*compatible/)
+  rmSync(join(root, 'node_modules/react-native'), { recursive: true })
+  assert.match(run(['react-native']).stdout, /react-native.*missing/)
+})
