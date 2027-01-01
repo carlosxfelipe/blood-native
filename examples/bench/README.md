@@ -97,7 +97,7 @@ npm run save                              # Tour, 10 saves, then 3 compile error
 npm run save -- counter 5 --ios           # another app, another count, options of expo start
 ```
 
-Open the app on the phone if it doesn't open by itself. The script works on a copy in `save-app`, so the example stays as it is. Every save has a text that was never compiled before, because Blood keeps what it has built.
+Open the app on the phone if it doesn't open by itself. The script works on a temporary copy in `save-app-*`, so the example stays as it is. Every save has a text that was never compiled before, because Blood keeps what it has built.
 
 The clock is the computer's. It starts when the file is written.
 
