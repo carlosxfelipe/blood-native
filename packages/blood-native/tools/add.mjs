@@ -7,6 +7,11 @@ import { openProject } from './project.mjs'
 
 const recipes = new Map([
   ['battery', ['expo-battery', 'BatteryReading { pub batteryLevel: f64 }', 'ChargingReading { pub batteryState: u32 }', 'PowerModeReading { pub lowPowerMode: bool }']],
+  ['localization', [
+    'expo-localization',
+    'DeviceLocale { pub languageTag: str }',
+    'DeviceCalendar { pub calendar: str, pub timeZone: str, pub uses24hourClock: bool }',
+  ]],
   ['network', ['expo-network', 'NetworkReading { pub isConnected: bool }']],
   ['accelerometer', ['expo-sensors', 'Acceleration { pub x: f64, pub y: f64, pub z: f64 }']],
   ['clipboard', ['expo-clipboard']],

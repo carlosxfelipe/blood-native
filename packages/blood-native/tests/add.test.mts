@@ -164,7 +164,7 @@ test('list and generate all typed Expo recipes together', async (t) => {
   const list = spawnSync(process.execPath, [cli, 'add', '--list'], { encoding: 'utf8' })
   assert.equal(list.status, 0, list.stderr)
   const recipes = list.stdout.trim().split('\n').map(line => line.trim().split(/\s+/))
-  assert.equal(new Set(recipes.map(([key]) => key)).size, 40)
+  assert.equal(new Set(recipes.map(([key]) => key)).size, 41)
   for (const [key, dependency] of recipes) {
     const result = add(key)
     assert.equal(result.status, 0, result.stderr)
@@ -187,6 +187,45 @@ test('list and generate all typed Expo recipes together', async (t) => {
     assert.ok(existsSync(join(dir, 'screens', key + '.blood')), 'Missing binding for ' + key)
   }
   writeFileSync(join(dir, 'screens/access_tests.blood'), String.raw`namespace power
+
+struct LocaleProbe { text: str = "" }
+
+@derive(Eq)
+enum LocaleMsg { Locales(DeviceLocalesResult), Calendars(DeviceCalendarsResult) }
+
+priv fn on_locale(mut s: LocaleProbe, move msg: LocaleMsg, mut _: native.Cmds<LocaleMsg>) {
+    s.text = match move msg {
+        .Locales(r) => match move r {
+            .Ok(items) => if items.len() == 0 { "empty" } else { items[0].languageTag.clone() }
+            _ => "invalid"
+        }
+        .Calendars(r) => match move r {
+            .Ok(items) => if items.len() == 0 { "empty" } else { items[0].timeZone.clone() }
+            _ => "invalid"
+        }
+    }
+}
+
+priv fn draw_locale(s: LocaleProbe, mut v: native.View<LocaleMsg>) {
+    device_locales(mut v, "languages") { move r => .Locales(move r) }
+    device_calendars(mut v, "calendars") { move r => .Calendars(move r) }
+    v.text("locale", s.text, native.Style {})
+}
+
+test "localization retains language order and decodes calendar settings" {
+    for env in [native.Env {}, native.Env { platform: .Android }] {
+        let t = native.Test.open_in<LocaleProbe, LocaleMsg>(LocaleProbe {}, env, draw_locale, on_locale)
+        t.reply("ExpoLocalization", 200, r#"[{"languageTag":"tr-TR","regionCode":"TR"},{"languageTag":"de-DE"}]"#)
+        assert t.text("locale") == "tr-TR"
+        t.reply("ExpoLocalization", 200, r#"[{"calendar":"gregory","timeZone":"Europe/Istanbul","uses24hourClock":true}]"#)
+        assert t.text("locale") == "Europe/Istanbul"
+        let bad = native.Test.open_in<LocaleProbe, LocaleMsg>(LocaleProbe {}, env, draw_locale, on_locale)
+        bad.reply("ExpoLocalization", 200, "[]")
+        assert bad.text("locale") == "empty"
+        bad.reply("ExpoLocalization", 200, "{}")
+        assert bad.text("locale") == "invalid"
+    }
+}
 
 struct AccessState { label: str = "" }
 
