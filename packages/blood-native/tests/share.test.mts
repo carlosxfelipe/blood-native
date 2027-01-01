@@ -223,3 +223,17 @@ test('copy refuses to silently drop an entry outside the app', (t) => {
   symlinkSync(root, alias, process.platform === 'win32' ? 'junction' : 'dir')
   assert.throws(() => packSource(openProject(alias)), /entry inside the app/)
 })
+
+test('copy resolves extensionless JavaScript and distinguishes the framework entry', (t) => {
+  const root = app(t)
+  const bundle = (main: string) => {
+    writeFileSync(join(root, 'package.json'), JSON.stringify({ main }))
+    return JSON.parse(packSource(openProject(root))).files
+  }
+  writeFileSync(join(root, '../shared.js'), 'outside')
+  writeFileSync(join(root, 'start.js'), 'inside')
+  assert.throws(() => bundle('../shared'), /entry inside/)
+  assert.throws(() => bundle('./missing'), /entry inside/)
+  assert.equal(Buffer.from(bundle('./start')['index.js'], 'base64').toString(), 'inside')
+  assert.equal(bundle('blood-native/entry')['index.js'], undefined)
+})

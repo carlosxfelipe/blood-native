@@ -1,7 +1,7 @@
-import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
-import { dirname, join, relative, resolve, sep } from 'node:path'
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { dirname, join, relative, sep } from 'node:path'
 import { bloodFiles, webAssetFiles } from './project.mjs'
-import { inside, tabIcon } from './web.mjs'
+import { entryFile, tabIcon } from './web.mjs'
 
 const LIMIT = 30_000_000
 const ASSET_PART = /^[\p{L}\p{M}\p{N}_ @()+-][\p{L}\p{M}\p{N}_ .@()+-]*$/u
@@ -29,8 +29,8 @@ export function packSource(project) {
     files[name] = icon.bytes.toString('base64')
   }
   const entryName = manifest.main ?? 'index.js'
-  const main = inside(root, entryName)
-  if (!main && (typeof entryName !== 'string' || existsSync(resolve(realpathSync(root), entryName)))) {
+  const main = entryFile(root, entryName)
+  if (!main && manifest.main !== undefined && entryName !== 'blood-native/entry') {
     throw new Error('Choose a JavaScript entry inside the app before using --copy.')
   }
   if (main) {
