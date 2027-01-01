@@ -621,6 +621,8 @@ cmds.ask("Remove this person?", "You can't undo this.", [
 
 `cmds.send(.Hide)` sends another message, which `on` gets right after this one.
 
+On the web, `cmds.ask` follows the document’s color scheme. Use `cmds.ask_with_scheme(title, message, scheme, choices)` to choose `.Light` or `.Dark` for one dialog. `.Auto` follows the document. iOS and Android keep their native alert appearance.
+
 Without choices, `cmds.ask` shows an "OK" that sends no message. Android has room for three choices and leaves out the rest.
 
 `cmds.log` prints in the terminal where `npx expo start` runs, and in the browser's console.

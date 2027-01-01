@@ -129,6 +129,11 @@ final class Modules {
         methods.removeAll()
     }
 
+    static func alertChoices(_ args: [Any]) -> [[String]]? {
+        guard args.count == 3 || args.count == 4 else { return nil }
+        return args[2] as? [[String]]
+    }
+
     private func call(_ token: Int, _ name: String, _ method: String, _ args: [Any]) {
         if token != 0 { pending.insert(token) }
         let finish: (Bool, Int, String) -> Void = { [weak self] ok, status, body in
@@ -219,7 +224,7 @@ final class Modules {
             }
             host.present(share, animated: true)
         case ("alert", "ask"):
-            guard args.count == 3, let choices = args[2] as? [[String]], let host = root?.window?.rootViewController,
+            guard let choices = Self.alertChoices(args), let host = root?.window?.rootViewController,
                   host.presentedViewController == nil else {
                 finish(false, 409, "")
                 return

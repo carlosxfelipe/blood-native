@@ -1237,7 +1237,7 @@ priv fn Runtime.after_commit<S: std.Storable, Msg: std.Clone + std.Storable>(mut
                 r.out.str(method)
                 r.out.str(args)
             }
-            .Ask { title, message, choices } => r.begin_ask(title, message, move choices)
+            .Ask { title, message, scheme, choices } => r.begin_ask(title, message, scheme, move choices)
             .ViewCall { id, name, args } => {
                 let at = r.view.tree.find(id)
                 if at != NONE {
@@ -1262,7 +1262,7 @@ pub fn Runtime.command<S: std.Storable, Msg: std.Clone + std.Storable>(mut r: Ru
     r.out.str(args)
 }
 
-priv fn Runtime.begin_ask<S: std.Storable, Msg: std.Clone + std.Storable>(mut r: Runtime<S, Msg>, title: str, message: str, move choices: Vec<Choice<Msg>>) {
+priv fn Runtime.begin_ask<S: std.Storable, Msg: std.Clone + std.Storable>(mut r: Runtime<S, Msg>, title: str, message: str, scheme: ColorScheme, move choices: Vec<Choice<Msg>>) {
     r.token += 1
     let out = std.bytes.Bytes.new()
     out.push_str("[")
@@ -1278,7 +1278,11 @@ priv fn Runtime.begin_ask<S: std.Storable, Msg: std.Clone + std.Storable>(mut r:
         out.push_str(if c.danger { ",\"destructive\"]" } else if c.cancel { ",\"cancel\"]" } else { ",\"default\"]" })
         msgs.push(c.msg)
     }
-    out.push_str("]]")
+    out.push_str(match scheme {
+        .Auto => "]]"
+        .Light => "],\"light\"]"
+        .Dark => "],\"dark\"]"
+    })
     r.asks.push(Ask<Msg> { token: r.token, msgs: move msgs })
     r.out.word(OP_CALL)
     r.out.word(r.token)

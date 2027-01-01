@@ -8,6 +8,7 @@ const { DomFabric } = await import('../web/dom.ts')
 
 function setup(t: TestContext) {
   class Element extends EventTarget {
+    style = { colorScheme: '' }
     id = ''
     textContent = ''
     children: Element[] = []
@@ -47,8 +48,9 @@ function setup(t: TestContext) {
   const browser = new Browser(app as unknown as HTMLElement, 0, 0, [])
   const answers: [number, string][] = []
   const choices = [['Cancel', 'cancel'], ['Confirm', 'default']]
-  const ask = (title: string, message: string) => {
-    return browser.call('alert', 'ask', JSON.stringify([title, message, choices]), (ok, index, label) => {
+  const ask = (title: string, message: string, scheme?: string) => {
+    const args = scheme === undefined ? [title, message, choices] : [title, message, choices, scheme]
+    return browser.call('alert', 'ask', JSON.stringify(args), (ok, index, label) => {
       assert.ok(ok)
       answers.push([index, label])
     })
@@ -91,4 +93,12 @@ test('stopping a pending question removes its dialog and listeners without answe
   dialog.dispatchEvent(new Event('cancel'))
   dialog.children[2].dispatchEvent(new Event('click'))
   assert.deepEqual(answers, [])
+})
+
+test('each web question can override the document color scheme independently', (t) => {
+  const { body, ask } = setup(t)
+  ask('Dark?', '', 'dark')
+  ask('Light?', '', 'light')
+  ask('System?', '')
+  assert.deepEqual(body.children.map((box) => box.style.colorScheme), ['dark', 'light', ''])
 })

@@ -13,6 +13,15 @@ final class Engine {
     }
 }
 
+let alertChoices = [["Cancel", "cancel"], ["Confirm", "default"]]
+let alertArgs: [Any] = ["Title", "Message", alertChoices]
+precondition(Modules.alertChoices(alertArgs) == alertChoices)
+precondition(Modules.alertChoices(alertArgs + ["light"]) == alertChoices)
+precondition(Modules.alertChoices(alertArgs + ["dark"]) == alertChoices)
+precondition(Modules.alertChoices(["Title", "Message"]) == nil)
+precondition(Modules.alertChoices(alertArgs + ["dark", "extra"]) == nil)
+precondition(Modules.alertChoices(["Title", "Message", "invalid", "light"]) == nil)
+
 var state: AVAuthorizationStatus = .notDetermined
 var prompts = 0
 let access = CameraAccess(available: { true }, status: { state }, request: { callback in
