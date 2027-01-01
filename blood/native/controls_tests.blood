@@ -1225,3 +1225,29 @@ test "a second edit in one frame drops the selection from the first" {
         assert t.screen.commands[0].ends_with("setTextAndSelection [2,null,4,4]")
     }
 }
+
+priv fn draw_preview(s: ColorScheme, mut v: View<ColorScheme>) {
+    if !(s is .Auto) { v.preview_scheme(s) }
+    v.button("light", "Light", .Light, Style {})
+    v.button("dark", "Dark", .Dark, Style {})
+    v.button("system", "System", .Auto, Style {})
+}
+
+priv fn on_preview(mut s: ColorScheme, move msg: ColorScheme, mut cmds: Cmds<ColorScheme>) {
+    s = msg
+}
+
+test "only the web preview follows the requested background scheme" {
+    let t = Test.open_in<ColorScheme, ColorScheme>(.Auto, Env { platform: .Web }, draw_preview, on_preview)
+    assert t.called("preview", "scheme") == ""
+    t.tap("dark")
+    assert t.called("preview", "scheme") == "[\"dark\"]"
+    t.tap("light")
+    assert t.called("preview", "scheme") == "[\"light\"]"
+    t.tap("system")
+    assert t.called("preview", "scheme") == "[\"auto\"]"
+    for platform in [Platform.Ios, Platform.Android] {
+        let phone = Test.open_in<ColorScheme, ColorScheme>(.Dark, Env { platform }, draw_preview, on_preview)
+        assert phone.called("preview", "scheme") == ""
+    }
+}

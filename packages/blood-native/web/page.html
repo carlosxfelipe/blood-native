@@ -8,7 +8,9 @@
 :root { --inset-top: 59; --inset-bottom: 34; color-scheme: light dark; }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; height: 100%; }
-body { display: grid; place-items: center; background: light-dark(#e9e4e4, #141011); font: 17px/1.3 -apple-system, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+body[data-preview-scheme="light"] { background: var(--preview-light); }
+body[data-preview-scheme="dark"] { background: var(--preview-dark); }
+body { --preview-light: #e9e4e4; --preview-dark: #141011; display: grid; place-items: center; background: light-dark(var(--preview-light), var(--preview-dark)); font: 17px/1.3 -apple-system, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
 :root[data-theme="light"] { color-scheme: light; }
 :root[data-theme="dark"] { color-scheme: dark; }
 #phone { position: relative; width: 393px; height: 852px; border-radius: 55px; overflow: hidden; background: light-dark(#fff, #000); box-shadow: 0 0 0 11px #1b1718, 0 0 0 12px #453c3e, 0 40px 80px rgba(40, 10, 16, .3); }

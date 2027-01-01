@@ -8,6 +8,7 @@ const { DomFabric } = await import('../web/dom.ts')
 
 function setup(t: TestContext) {
   class Element extends EventTarget {
+    dataset: Record<string, string> = {}
     style = { colorScheme: '' }
     id = ''
     textContent = ''
@@ -55,7 +56,7 @@ function setup(t: TestContext) {
       answers.push([index, label])
     })
   }
-  return { app, body, events, ask, answers }
+  return { app, body, events, ask, answers, browser }
 }
 
 test('open questions keep their names and messages across app renders', (t) => {
@@ -101,4 +102,21 @@ test('each web question can override the document color scheme independently', (
   ask('Light?', '', 'light')
   ask('System?', '')
   assert.deepEqual(body.children.map((box) => box.style.colorScheme), ['dark', 'light', ''])
+})
+
+test('preview background overrides reset without changing alert schemes', (t) => {
+  const { browser, body, ask } = setup(t)
+  const preview = (scheme: string) => browser.call('preview', 'scheme', JSON.stringify([scheme]), () => {})
+  preview('dark')
+  assert.equal(body.dataset.previewScheme, 'dark')
+  ask('Default?', '')
+  ask('Light?', '', 'light')
+  preview('light')
+  assert.equal(body.dataset.previewScheme, 'light')
+  preview('auto')
+  assert.equal(body.dataset.previewScheme, undefined)
+  assert.deepEqual(body.children.map((box) => box.style.colorScheme), ['', 'light'])
+  preview('dark')
+  browser.unwatch()
+  assert.equal(body.dataset.previewScheme, undefined)
 })

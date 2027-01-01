@@ -583,6 +583,8 @@ What counts is up to the phone. On an iPhone Control Center is not leaving, but 
 
 The browser's tab shows the `name` and the `icon` from `app.json`, also after `blood-native export`.
 
+Call `v.preview_scheme(.Light)` or `v.preview_scheme(.Dark)` in `draw` to set the background around the phone in the browser. Pass `.Auto` or omit the call to follow the document again. This leaves `v.env.dark`, alerts and native apps unchanged.
+
 The browser preview draws the whole phone smaller when the window is too low for it. `v.env.width` and `v.env.height` stay the same.
 
 To check larger phone text in the browser, open the preview with `?inspect` and pick a size under Text size. See [DEVTOOLS.md](DEVTOOLS.md).

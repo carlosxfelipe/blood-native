@@ -130,6 +130,7 @@ pub struct View<Msg> {
     slides: bool = false
     drags: bool = false
     pull: Pull = Pull {}
+    preview: ColorScheme = .Auto
     bar: StatusBar = .Auto
     top_bar: Option<StatusBar> = .None
     names: Vec<str> = []
@@ -162,6 +163,7 @@ pub fn View.start<Msg>(mut v: View<Msg>, env: Env) {
     v.slides = false
     v.drags = false
     v.pull = Pull {}
+    v.preview = .Auto
     v.bar = .Auto
     v.top_bar = .None
     v.problem = ""
@@ -189,6 +191,8 @@ pub fn View.clock_at<Msg>(v: View<Msg>, ms: i64) -> Clock { Clock.at(ms, zone_mi
 
 @derive(Copy, Eq)
 pub enum StatusBar { Auto, Light, Dark }
+
+pub fn View.preview_scheme<Msg>(mut v: View<Msg>, scheme: ColorScheme) { v.preview = scheme }
 
 pub fn View.status_bar<Msg>(mut v: View<Msg>, style: StatusBar) { v.bar = style }
 

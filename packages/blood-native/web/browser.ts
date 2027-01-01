@@ -39,6 +39,10 @@ const builtIn: Record<string, Method> = {
     region.append(line)
     setTimeout(() => line.remove(), ANNOUNCED_MS)
   },
+  'preview.scheme'([scheme]) {
+    if (scheme === 'light' || scheme === 'dark') document.body.dataset.previewScheme = scheme
+    else delete document.body.dataset.previewScheme
+  },
   'statusbar.style'([style]) {
     document.getElementById('phone')!.dataset.bar = style
   },
@@ -217,6 +221,7 @@ export class Browser implements Device {
   }
 
   unwatch(): void {
+    delete document.body?.dataset.previewScheme
     for (const leave of this.leave) leave()
     this.leave = []
   }
