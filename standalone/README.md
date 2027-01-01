@@ -35,7 +35,11 @@ plasma build ios-sim
 plasma build android
 ```
 
-The doctor checks local tool paths and the Blood version. An iOS build targets an arm64 iPhone and writes `.build/standalone/device/Tour.app`. It needs provisioning and signing before installation. The simulator build writes `.build/standalone/Tour.app`. Android produces a debug-signed arm64 APK at `.build/android/Tour.apk`. These commands leave installed apps alone.
+The doctor checks local tool paths and the Blood version. If `blood` is missing from your path, Plasma looks for it under `~/.blood/toolchains/v0.0.30` and `~/.blood/bin`.
+
+Plasma uses the same Android tool paths for checks and builds. Explicit settings win, even if a tool is missing. When unset, Plasma looks for the SDK in `ANDROID_SDK_ROOT`, `~/Library/Android/sdk`, then `~/Android/Sdk`. It selects the newest numbered NDK under the SDK’s `ndk` directory with Clang installed. It finds a JDK from `javac` on the path or asks macOS for Java 21 when using the system launcher. The paths apply only to that command. Plasma does not download tools or change shell profiles.
+
+An iOS build targets an arm64 iPhone and writes `.build/standalone/device/Tour.app`. It needs provisioning and signing before installation. The simulator build writes `.build/standalone/Tour.app`. Android produces a debug-signed arm64 APK at `.build/android/Tour.apk`. These commands leave installed apps alone.
 
 ## Check an Expo project
 
@@ -151,7 +155,7 @@ Open `firstapp/src/main.blood` to edit the counter and run the command again. Th
 Use Blood 0.0.30. Each target compiles the layout package from this checkout. Android downloads ZXing Core 3.5.3 from Maven Central and verifies its SHA-256 for QR decoding.
 
 * **iOS** requires Apple silicon, Xcode and a booted arm64 iPhone simulator with iOS 17.4 or later.
-* **Android** requires JDK 21, SDK platform 36, build tools 36.0.0, platform tools, the NDK (tested with 27.1.12297006), zip and an arm64 emulator. Set JAVA_HOME, ANDROID_HOME and ANDROID_NDK_HOME. Pass the emulator serial from `adb devices`.
+* **Android** requires JDK 21, SDK platform 36, build tools 36.0.0, platform tools, the NDK (tested with 27.1.12297006), zip and an arm64 emulator. To override discovery, set `JAVA_HOME`, `ANDROID_HOME` and `ANDROID_NDK_HOME`. Pass the emulator serial from `adb devices`.
 
 From the repository root, choose one of these commands.
 

@@ -1,0 +1,20 @@
+appId: dev.bloodnative.plasma.alertcheck
+---
+- launchApp
+- assertVisible: "Unchanged"
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - tapOn: "Ask"
+      - assertVisible: "Confirm action"
+      - back
+      - assertVisible: "Unchanged"
+- tapOn: "Ask"
+- tapOn: "Keep"
+- assertVisible: "Kept"
+- tapOn: "Notice"
+- tapOn: "OK"
+- tapOn: "Ask"
+- tapOn: "Remove"
+- assertVisible: "Removed"

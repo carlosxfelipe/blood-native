@@ -39,7 +39,8 @@
   },
   "dependencies": {
     "binaryen": "134.0.0",
-    "json5": "2.2.3"
+    "json5": "2.2.3",
+    "semver": "7.8.6"
   },
   "peerDependencies": {
     "expo": "*",

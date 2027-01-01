@@ -214,6 +214,7 @@ const builtIn: Record<string, Record<string, Method>> = {
         console.warn(`Blood Native: a question on Android has room for three choices. Missing: ${missing.join(', ')}`)
       }
       Alert.alert(title, message, buttons.length > 0 ? buttons : undefined)
+      if (buttons.length === 0) answer(true, 0, '')
     },
   },
 }

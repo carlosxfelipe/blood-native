@@ -152,6 +152,7 @@ class Window:
     def __init__(self, root, runtime):
         self.root = root
         self.runtime = runtime
+        self.original_title = root.title()
         self.widgets = {}
         self.pending = None
         self.field = None
@@ -194,10 +195,41 @@ class Window:
             return json.dumps(list(paths or ()), ensure_ascii=False)
         return selection
 
+    def configure_window(self, args):
+        try:
+            values = json.loads(args)
+            if not isinstance(values, list) or len(values) != 1:
+                raise ValueError
+            options = values[0]
+            if not isinstance(options, dict) or not options or options.keys() - {"title", "width", "height"}:
+                raise ValueError
+            if "title" in options:
+                title = self.original_title if options["title"] is None else dialog_text(options["title"])
+                if title.splitlines() != [title]:
+                    raise ValueError
+            if "width" in options or "height" in options:
+                size = options.get("width"), options.get("height")
+                for number, low, high in zip(size, self.root.minsize(), self.root.maxsize()):
+                    if type(number) is not int or not low <= number <= high:
+                        raise ValueError
+                self.root.geometry(f"{size[0]}x{size[1]}")
+            if "title" in options:
+                self.root.title(title)
+            return 200, ""
+        except (ValueError, RecursionError):
+            return 400, "Invalid window options"
+        except tk.TclError:
+            return 500, "Window unavailable"
+
     def prompt(self):
         token = next((t for t in self.runtime.dialogs if t != self.drop_token), None)
         if token is not None:
             method, args = self.runtime.dialogs[token]
+            if method == "configureWindow":
+                self.runtime.answer_dialog(token, *self.configure_window(args))
+                self.dialog_pending = False
+                self.schedule()
+                return
             if method == "revealFile":
                 self.reveal(token, args)
                 return
@@ -574,8 +606,12 @@ def smoke(window, title):
         if window.field is not None:
             raise RuntimeError("Submit did not dismiss focus")
         find(tk.Label, "Notifications paused")
+        if window.root.title() != "Form — Notifications paused":
+            raise RuntimeError("Window title did not reflect the form")
         find(tk.Checkbutton).invoke()
         find(tk.Label, "Pause notifications")
+        if window.root.title() != title:
+            raise RuntimeError("Window title did not reset")
         find(tk.Checkbutton).invoke()
         find(tk.Label, "Notifications paused")
         find(tk.Button, "Reset").invoke()
