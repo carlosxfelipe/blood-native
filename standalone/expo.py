@@ -2,6 +2,8 @@ import argparse
 import json
 from pathlib import Path
 
+from package import read_profile
+
 features = {
     'application': ('services', 'app.info'),
     'asset': (None, 'Build-time resources as in Tour'),
@@ -72,13 +74,25 @@ def inspect_manifest(manifest):
     return dict(kits=sorted(kits), packages=rows, reviewPermissions=review)
 
 
+def compare_profile(report, path):
+    permissions, _, _, _, active, widget = read_profile(path)
+    return {
+        'missingKits': sorted(set(report['kits']) - active),
+        'undeclaredPermissions': sorted(set(report['reviewPermissions']) - permissions.keys()),
+        'widgetDisabled': not widget and any(row['package'] == 'expo-widgets' for row in report['packages']),
+    }
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description='Compare direct Expo dependencies with Plasma features')
     parser.add_argument('directory', type=Path)
+    parser.add_argument('--profile', type=Path, help='Compare with a target plasma.json')
     parser.add_argument('--json', action='store_true')
     args = parser.parse_args()
     try:
         report = inspect_manifest(json.loads((args.directory / 'package.json').read_text(encoding='utf-8')))
+        if args.profile:
+            report['profile'] = compare_profile(report, args.profile)
     except (OSError, ValueError) as error:
         parser.error(str(error))
     if args.json:
@@ -90,3 +104,9 @@ if __name__ == '__main__':
         print('Suggested kits:', json.dumps(report['kits']))
         if report['reviewPermissions']:
             print('Review permissions for features you use:', ', '.join(report['reviewPermissions']))
+        if args.profile:
+            profile = report['profile']
+            print('Suggested kits absent from profile:', ', '.join(profile['missingKits']) or 'none')
+            print('Undeclared permissions to review:', ', '.join(profile['undeclaredPermissions']) or 'none')
+            if profile['widgetDisabled']:
+                print('Review expo-widgets usage. The target widget is disabled.')
