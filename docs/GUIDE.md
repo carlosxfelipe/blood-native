@@ -999,3 +999,7 @@ Blood is young and changes often, so every app is built with the version this li
 ```
 
 `npx blood-native doctor` says when the version you installed is not the tested one. It also says whether it found a JDK for `npx expo run:android`. In an app that declares camera, video or WebView packages, it checks that Node can find them and prints the Expo install command if one is missing. If it only finds the package manifest, it says that Node could not resolve the entry, which may be specific to Metro or an incomplete install. A locally installed package still needs a native build check on a phone. With `BLOOD_TOOLCHAIN=local` in front of a command, Blood keeps the version you installed.
+
+### Start Metro offline
+
+Run `npx blood-native start --offline --ios` from an installed Expo app for a local simulator session. Use `--android` for an emulator, or omit both to choose later. This syncs the Blood workspace and runs the installed Expo CLI with `EXPO_OFFLINE=1` and `--localhost`. Install dependencies and the compiler first. For a phone on the same network, use `npx blood-native start` without the offline flag.

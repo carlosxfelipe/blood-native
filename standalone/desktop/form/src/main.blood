@@ -40,6 +40,7 @@ pub fn draw(s: State, mut v: native.View<Msg>) {
         }
         v.row("paths", native.Style { gap: 8.0 }) { v =>
             v.button("open", "Open file", .Choose("openFile"), native.Style {})
+            v.button("many", "Multiple", .Choose("openFiles"), native.Style {})
             v.button("save", "Save as", .Choose("saveFile"), native.Style {})
             v.button("folder", "Folder", .Choose("chooseFolder"), native.Style {})
         }

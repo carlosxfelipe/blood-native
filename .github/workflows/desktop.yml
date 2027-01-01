@@ -16,13 +16,13 @@ jobs:
         include:
           - os: ubuntu-24.04
             archive: linux-x86_64.tar.gz
-            sha: 9b79537d6096747979ea1d63d92a14aacd4a041ab8e1b4c6e8e74329ab421083
+            sha: 634709a5df3dcea0b6922ad6d48c426cfe92987f1457c4a13e678ab4915cf1ab
           - os: windows-2025
             archive: windows-x86_64.zip
-            sha: d171ec135ccffc0ef69a218c25bcb349578775ad614adc26799cbc832d1388bb
+            sha: cd2afe5aeeb4a63d72cf7800b27bb349a99b069ddbae7592852778dbf9fddbec
           - os: macos-latest
             archive: macos-arm64.tar.gz
-            sha: f9d08c66232ecf20ac9b57653e9556fd1f21e956e72cae2ba7cf829e303e7e86
+            sha: 302e8fa1c7cdf15822870f8c4577eb7fd1f4796f06beedba6f545f2ac55007ed
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
@@ -35,10 +35,10 @@ jobs:
       - name: Install Blood
         shell: bash
         env:
-          ARCHIVE: blood-0.0.29-${{ matrix.archive }}
+          ARCHIVE: blood-0.0.30-${{ matrix.archive }}
           SHA: ${{ matrix.sha }}
         run: |
-          curl --retry 4 -fsSL "https://github.com/anomalyco/blood/releases/download/v0.0.29/$ARCHIVE" -o "$ARCHIVE"
+          curl --retry 4 -fsSL "https://github.com/anomalyco/blood/releases/download/v0.0.30/$ARCHIVE" -o "$ARCHIVE"
           python -c 'import hashlib,os,sys; sys.exit(hashlib.sha256(open(os.environ["ARCHIVE"],"rb").read()).hexdigest()!=os.environ["SHA"])'
           mkdir compiler
           if [[ "$ARCHIVE" == *.zip ]]; then
