@@ -12,7 +12,7 @@ In CI, run `npx blood-native expo-audit --check camera network` with the recipes
 
 | Recipe | Supported operations |
 | --- | --- |
-| updates | Check for an Expo update, download it and detect a rollback to the embedded version |
+| updates | Check build readiness, download an update or rollback and explicitly request a restart |
 | localization | Ordered language tags and calendar, time zone and 24-hour clock preferences |
 | battery, network | Battery level and connectivity, with change events |
 | accelerometer, gyroscope, magnetometer, barometer | Availability and readings while subscribed |
@@ -42,13 +42,22 @@ In CI, run `npx blood-native expo-audit --check camera network` with the recipes
 | orientation-lock | Apply an Expo orientation lock by its numeric value |
 | review-prompt | Ask the store to show its review prompt |
 
-Run `npx blood-native add updates` in an app configured for [Expo Updates](https://docs.expo.dev/versions/latest/sdk/updates/). Use a release build with a compatible runtime version. Call `check_for_update` once when the user checks for updates. If `isAvailable` is true, offer to download with `fetch_update` under a separate key. The fetch result’s `isNew` flag tells you whether a new update was downloaded. Both results use `isRollBackToEmbedded` for a rollback directive. Handle a missing module or failed request and remove each call after its reply.
-
-The recipe leaves activation to the next app launch. Compiled Blood code still requires a new native build. The tests simulate replies from both platforms. Test delivery with your own update channel before release.
-
 Run `npx blood-native add localization` to install `expo-localization`. Call `device_locales` to get a `Vec<DeviceLocale>` in preference order. Each record has a `languageTag` such as `tr-TR`. Call `device_calendars` for a `Vec<DeviceCalendar>` with `calendar`, `timeZone` and `uses24hourClock`. Check for an empty list before reading the first preference. Use a new call key to refresh settings after returning to the app. Your app supplies the translations.
 
 A capability check never grants permission. Test the actual interaction on a device. The compiler test generates every recipe together. It does not exercise every native package on a phone.
+
+## Activate an Expo update
+
+[Run the local update and rollback test](../packages/blood-native/tests/updates/README.md) with a release build and a loopback server.
+
+Run `npx blood-native add updates` in an app configured for [Expo Updates](https://docs.expo.dev/versions/latest/sdk/updates/). Use a release build with the same runtime version as the update. Compiled Blood changes still require a new native build.
+
+1. Call `update_status` to read `enabled`, `runtimeVersion` and `embedded`. If the module is missing or disabled, keep the current screen usable.
+2. On a user request, call `check_for_update`. Check both `isAvailable` and `isRollBackToEmbedded`. A rollback restores the version shipped with the app.
+3. Offer `fetch_update` when either flag is true. Read the fetch result again. An available update can change between requests. If neither `isNew` nor `isRollBackToEmbedded` is true, skip the restart.
+4. Save the user’s work. Ask them to confirm the specific action. Only then call `activate_update(mut v, "restart", rollback)` with a result handler. Pass `false` for a new update or `true` to restore the embedded version. A restart can end the current session before the handler runs.
+
+Use separate keys and remove each call after its reply. The host records one pending fetch per session. Read `pending` and `rollback` through `update_status`. The flags cover downloads made through this binding. Automatic downloads at launch are outside that record. Another fetch replaces it. A cancelled or failed fetch cannot arm a restart. The host rejects a mismatched confirmation and consumes a matching request even if the native restart fails. Expo can still apply a downloaded update on the next app launch.
 
 ## Media and screen capture
 

@@ -1,0 +1,28 @@
+{
+  "expo": {
+    "name": "UpdateDemo",
+    "slug": "update-demo",
+    "version": "1.0.0",
+    "scheme": "updatedemo",
+    "runtimeVersion": "test-1",
+    "updates": {
+      "enabled": true,
+      "checkAutomatically": "NEVER",
+      "url": "http://127.0.0.1:23873/manifest"
+    },
+    "android": {
+      "package": "dev.bloodnative.updatetest"
+    },
+    "ios": {
+      "bundleIdentifier": "dev.bloodnative.updatetest",
+      "infoPlist": {
+        "NSAppTransportSecurity": {
+          "NSAllowsLocalNetworking": true
+        }
+      }
+    },
+    "plugins": [
+      "blood-native"
+    ]
+  }
+}

@@ -2,7 +2,7 @@
 set -euo pipefail
 base="$(cd "$(dirname "$0")" && pwd)"
 usage() {
-  printf '%s\n' 'Blood Native Plasma' '  plasma desktop app-directory [--app-id org.example.App] [--bundle output]' '  plasma expo app-directory [--profile plasma.json] [--json]' '  plasma content app-directory --version N --title TITLE --text TEXT' '  plasma kits app-directory' '  plasma size artifact [--max-bytes N] [--baseline artifact [--max-growth-bytes N] [--max-growth-percent PERCENT]] [--json]' '  plasma playground' '  plasma preview app-directory [port]' '  plasma watch ios|android app-directory [device]' '  plasma watch both app-directory [--ios-device UDID] [--android-device SERIAL]' '  plasma record ios|android app-directory view-path device' '  plasma trace ios|android app-directory device' '  plasma create [--minimal] [--starter counter|replay|reader|widget] name' '  plasma test app-directory' '  plasma doctor ios|android' '  plasma devices ios|android [--json]' '  plasma build [--compact] ios|ios-sim|android [app-directory]' '  plasma run ios|android [app-directory] [device]'
+  printf '%s\n' 'Blood Native Plasma' '  plasma desktop app-directory [--backend auto|tk|wayland] [--app-id org.example.App] [--bundle output]' '  plasma expo app-directory [--profile plasma.json] [--json]' '  plasma content app-directory --version N --title TITLE --text TEXT' '  plasma kits app-directory' '  plasma size artifact [--max-bytes N] [--baseline artifact [--max-growth-bytes N] [--max-growth-percent PERCENT]] [--json]' '  plasma playground' '  plasma preview app-directory [port]' '  plasma watch ios|android app-directory [device] [--keep-state]' '  plasma watch both app-directory [--ios-device UDID] [--android-device SERIAL] [--keep-state]' '  plasma record ios|android app-directory view-path device' '  plasma trace ios|android app-directory device' '  plasma create [--minimal] [--starter counter|replay|reader|widget] name' '  plasma test app-directory' '  plasma doctor ios|android' '  plasma devices ios|android [--json]' '  plasma build [--compact] ios|ios-sim|android [app-directory]' '  plasma run ios|android [app-directory] [device]'
 }
 android_tools() {
   local folder compiler
@@ -101,6 +101,7 @@ else:
 PYTHON
 }
 unset PLASMA_TRACE_PATH
+if [ "${1:-}" != run ]; then unset PLASMA_WATCH_SESSION; fi
 missing=0
 check() {
   if "$@" >/dev/null 2>&1; then printf 'OK    %s\n' "$*"

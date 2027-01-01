@@ -1,15 +1,22 @@
 package dev.bloodnative.tour;
 
 import android.animation.ValueAnimator;
+import android.content.Context;
 import android.content.res.Configuration;
 import android.graphics.Insets;
 import android.graphics.RectF;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import android.util.AtomicFile;
 import android.view.Choreographer;
 import android.view.View;
 import android.view.WindowInsets;
+import java.io.DataInputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
@@ -36,6 +43,9 @@ final class Engine implements AutoCloseable, Choreographer.FrameCallback {
     private native long rest(long lo, long hi, ByteBuffer output);
     private native long close(long lo, long hi);
     private native String trap();
+    private native boolean watching();
+    private native long save(long lo, long hi, ByteBuffer out);
+    private native long load(long lo, long hi, ByteBuffer in, int length);
 
     static final class Node {
         final int id;
@@ -123,6 +133,83 @@ final class Engine implements AutoCloseable, Choreographer.FrameCallback {
         hi = output.getInt() & 0xffffffffL;
         live.add(this);
         input.position(HEADER);
+    }
+
+    private static final int SNAPSHOT_LIMIT = 1 << 20;
+    private AtomicFile snapshot;
+    private ByteBuffer scratch;
+    private byte[] session, lastSnapshot;
+    private boolean snapshotPending;
+
+    void watch(Context context) {
+        if (closed || !watching()) return;
+        byte[] key = new byte[32];
+        try (DataInputStream stream = new DataInputStream(context.getAssets().open("plasma-watch-session.txt"))) {
+            stream.readFully(key);
+            if (stream.read() != -1 || !new String(key, StandardCharsets.US_ASCII).matches("[0-9a-fA-F]{32}")) return;
+        } catch (IOException ignored) {
+            return;
+        }
+        session = key;
+        scratch = buffer(SNAPSHOT_LIMIT);
+        snapshot = new AtomicFile(new File(context.getCacheDir(), "plasma-watch.bin"));
+        try (FileInputStream file = snapshot.openRead(); DataInputStream stream = new DataInputStream(file)) {
+            long length = file.getChannel().size() - key.length;
+            byte[] prefix = new byte[key.length];
+            stream.readFully(prefix);
+            if (length <= 0 || length > SNAPSHOT_LIMIT || !Arrays.equals(key, prefix)) {
+                snapshot.delete();
+                return;
+            }
+            byte[] data = new byte[(int) length];
+            stream.readFully(data);
+            if (stream.read() != -1) {
+                snapshot.delete();
+                return;
+            }
+            scratch.put(data);
+            scratch.flip();
+            long result = load(lo, hi, scratch, data.length);
+            if (result == 1) lastSnapshot = data;
+            else {
+                snapshot.delete();
+                if (result == 0) fail("load");
+            }
+        } catch (IOException ignored) {
+            snapshot.delete();
+        }
+    }
+
+    private void saveSnapshot() {
+        snapshotPending = false;
+        if (closed || relaunch) return;
+        scratch.clear();
+        long length = save(lo, hi, scratch);
+        if (length == 0) {
+            fail("save");
+            return;
+        }
+        if (length == 0xffffffffL) return;
+        if (length > SNAPSHOT_LIMIT) {
+            if (lastSnapshot != null) snapshot.delete();
+            lastSnapshot = null;
+            return;
+        }
+        scratch.limit((int) length);
+        if (lastSnapshot != null && scratch.equals(ByteBuffer.wrap(lastSnapshot))) return;
+        byte[] data = new byte[(int) length];
+        scratch.get(data);
+        FileOutputStream file = null;
+        try {
+            file = snapshot.startWrite();
+            file.write(session);
+            file.write(data);
+            snapshot.finishWrite(file);
+            lastSnapshot = data;
+        } catch (IOException error) {
+            snapshot.failWrite(file);
+            android.util.Log.w("Plasma", "Could not save watch state", error);
+        }
     }
 
     @Override public void close() {
@@ -357,6 +444,9 @@ final class Engine implements AutoCloseable, Choreographer.FrameCallback {
         } finally {
             running = false;
             if (closed) releaseBuffers();
+        }
+        if (!closed && snapshot != null && !snapshotPending) {
+            snapshotPending = handler.postDelayed(this::saveSnapshot, 120);
         }
     }
 

@@ -173,6 +173,9 @@ final class Engine {
         let result = handle.withUnsafeMutableBytes { bn_open($0.baseAddress!.assumingMemoryBound(to: UInt8.self), $0.count) }
         opened = check(result)
         if opened { Self.live.add(self) }
+        #if PLASMA_WATCH
+        if opened { restoreSnapshot() }
+        #endif
     }
 
     deinit {
@@ -347,7 +350,74 @@ final class Engine {
                 return
             }
         }
+        #if PLASMA_WATCH
+        scheduleSnapshot()
+        #endif
     }
+
+    #if PLASMA_WATCH
+    private let snapshotURL = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+        .appendingPathComponent("plasma-watch.bin")
+    private var session = Data()
+    private var lastSnapshot = Data()
+    private var snapshotPending = false
+    private var scratch = [UInt8](repeating: 0, count: 1 << 20)
+
+    private func restoreSnapshot() {
+        guard let url = Bundle.main.url(forResource: "plasma-watch-session", withExtension: "txt"),
+              let key = try? Data(contentsOf: url), key.count == 32 else { return }
+        session = key
+        guard let file = try? FileHandle(forReadingFrom: snapshotURL) else { return }
+        defer { try? file.close() }
+        guard let data = try? file.read(upToCount: scratch.count + key.count + 1),
+              data.count > key.count, data.count <= scratch.count + key.count, data.starts(with: key) else {
+            try? FileManager.default.removeItem(at: snapshotURL)
+            return
+        }
+        let result = data.withUnsafeBytes {
+            bn_load(handle[0], handle[1], $0.baseAddress!.assumingMemoryBound(to: UInt8.self) + key.count, data.count - key.count)
+        }
+        guard check(result), result == 1 else {
+            try? FileManager.default.removeItem(at: snapshotURL)
+            return
+        }
+        lastSnapshot = data
+    }
+
+    private func scheduleSnapshot() {
+        guard !session.isEmpty, !snapshotPending else { return }
+        snapshotPending = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { [weak self] in
+            guard let self else { return }
+            self.snapshotPending = false
+            self.saveSnapshot()
+        }
+    }
+
+    private func saveSnapshot() {
+        guard opened, !stopped, !Self.requiresRelaunch else { return }
+        let result = scratch.withUnsafeMutableBytes {
+            bn_save(handle[0], handle[1], $0.baseAddress!.assumingMemoryBound(to: UInt8.self), $0.count)
+        }
+        guard check(result), result != UInt32.max else { return }
+        guard result <= scratch.count else {
+            lastSnapshot = Data()
+            try? FileManager.default.removeItem(at: snapshotURL)
+            Logger().warning("Plasma watch state exceeds 1 MiB. The next reload will reset state.")
+            return
+        }
+        let bytes = scratch.prefix(Int(result))
+        guard !lastSnapshot.dropFirst(session.count).elementsEqual(bytes) else { return }
+        var data = session
+        data.append(contentsOf: bytes)
+        do {
+            try data.write(to: snapshotURL, options: .atomic)
+            lastSnapshot = data
+        } catch {
+            Logger().error("Could not save Plasma watch state")
+        }
+    }
+    #endif
 
     private func schedule(_ token: Int, _ ms: CGFloat) {
         timers[token]?.cancel()

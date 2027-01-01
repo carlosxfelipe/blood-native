@@ -288,7 +288,7 @@ Both hosts accept `speech.speak` with one string and `speech.stop` with no argum
 
 ## Rebuild on save
 
-Run `standalone/plasma watch ios examples/counter` or `standalone/plasma watch android examples/counter emulator-5580`. Change "More" in the button label and save. Watch runs the ordinary native build and relaunches the app. In-memory state resets. Use the playground below for edits that keep compatible state.
+Run `standalone/plasma watch ios examples/counter` or `standalone/plasma watch android examples/counter emulator-5580`. Change "More" in the button label and save. Watch runs the ordinary native build and relaunches the app. By default, each launch starts with fresh state.
 
 To compare one save on both platforms, start an iOS simulator and an Android emulator. Run one of these commands.
 
@@ -298,6 +298,17 @@ plasma watch both examples/counter --ios-device "$IOS_UDID" --android-device emu
 ```
 
 Watch resolves the targets once and prints their IDs. Use `plasma devices ios` and `plasma devices android` to choose when several are running. To switch devices, restart Watch. The builds run in parallel. If one fails, the other finishes and Watch names the failed platform. The next save retries both.
+
+To keep compatible app state while editing, add `--keep-state` on a simulator or emulator. The app’s `State` must derive `std.Json`. For example, create a private copy of the counter and watch both platforms.
+
+```sh
+plasma create --minimal mycounter
+plasma watch both mycounter --keep-state
+```
+
+Tap **More** twice on the iPhone and once on Android. Change the button label in `mycounter/src/main.blood` and save. Each app relaunches and restores its own count. Restart Watch to begin a fresh session.
+
+Watch saves the app’s state and list positions in each device’s app cache. During a drag, Watch keeps the last saved snapshot until the gesture ends. Use test data only. The snapshot can contain everything in `State` and can remain there after Watch stops. The app starts fresh if the snapshot is missing, incompatible or larger than 1 MiB. A regular build does not include the session.
 
 Watch follows files in the app's src folder, plasma.json and plasma.name. It batches quick saves and waits for the current build to finish. If compilation fails, fix the error and save again. Stop with Ctrl+C.
 

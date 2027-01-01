@@ -127,7 +127,7 @@ To try Android video playback with Media3 ExoPlayer, run `PLASMA_MEDIA3=1 standa
 
 ### Try the desktop preview
 
-Run the same [counter](examples/counter) on macOS, Windows or Linux with `python standalone/desktop/build.py examples/counter`. The [desktop guide](standalone/desktop/README.md) covers Tk setup, packaging, supported controls and a form example.
+Run the same [counter](examples/counter) on macOS, Windows or Linux with `python standalone/desktop/build.py examples/counter`. The [desktop guide](standalone/desktop/README.md) covers Tk, native GTK 4 on Wayland, packaging, supported controls and a form example. On Linux, run `/usr/bin/python3 standalone/desktop/build.py examples/counter --backend wayland` to select Wayland explicitly.
 
 ### Try nearby devices and content updates
 
@@ -280,7 +280,9 @@ Run `npx blood-native verify --structure` before building to catch duplicate key
 
 Expo keeps your app state when you save a `.blood` file. In Expo Go on an Android emulator that took 0.9 to 1.5 seconds from the save to the screen. If the code doesn't compile, the phone shows the file, the line and the message until it does.
 
-For Plasma, repeat the [run command](#try-plasma) after editing. This rebuilds and relaunches the app.
+For Plasma, run `standalone/plasma watch both examples/counter --keep-state` with an iOS simulator and an Android emulator running. [Watch](standalone/README.md#rebuild-on-save) rebuilds and relaunches on save. Each device restores its own JSON-compatible state and list positions within the same session. Use test data because snapshots stay in the app cache.
+
+For a deployed Expo app, [Expo Updates](docs/MODULES.md#activate-an-expo-update) can check for a compatible update, download it and restart after confirmation. Changes to compiled Blood or the native runtime require a new binary.
 
 ## What you get
 

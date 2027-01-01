@@ -63,6 +63,7 @@ public final class MainActivity extends Activity {
             View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
         configureModules();
         engine = new Engine(() -> handler.post(this::showFailure));
+        engine.watch(this);
         engine.setFramesActive(false);
         root = new FrameLayout(this) {
             @Override public void onVisibilityAggregated(boolean visible) {

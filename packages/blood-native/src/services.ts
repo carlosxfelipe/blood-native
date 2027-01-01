@@ -3,6 +3,7 @@ import { stream } from './stream'
 import { requireOptionalNativeModule } from 'expo'
 import { AccessibilityInfo, Alert, Appearance, AppState, Linking, Platform, Share, StatusBar, Vibration } from 'react-native'
 import { Modules, rebuild, text, type Method, type Module } from './modules'
+import { updateMethods } from './updates'
 import { loadSaved } from './storage'
 
 const STORE = 'blood-native.json'
@@ -233,11 +234,15 @@ const events: Record<string, Module> = {
 
 export class Services extends Modules {
   constructor() {
+    const updates = updateMethods()
     super({
       name: 'this app',
       events: (module, event) => (module === 'http' && event === 'stream' ? stream(expoFetch) : undefined),
       advice: (module) => Object.hasOwn(builtIn, module) ? '' : rebuild,
-      builtIn: (module, method) => Object.hasOwn(builtIn, module) && Object.hasOwn(builtIn[module], method) ? builtIn[module][method] : undefined,
+      builtIn: (module, method) => {
+        if (module === 'ExpoUpdates' && Object.hasOwn(updates, method)) return updates[method]
+        return Object.hasOwn(builtIn, module) && Object.hasOwn(builtIn[module], method) ? builtIn[module][method] : undefined
+      },
       find: (module) => {
         if (Object.hasOwn(events, module)) return events[module]
         if (Object.hasOwn(Object.prototype, module)) return undefined

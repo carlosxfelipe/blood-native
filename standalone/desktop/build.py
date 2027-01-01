@@ -1,5 +1,6 @@
 import argparse
 import importlib.util
+import os
 import re
 import shutil
 import subprocess
@@ -10,6 +11,7 @@ from pathlib import Path
 root = Path(__file__).resolve().parents[2]
 parser = argparse.ArgumentParser(description="Run a Blood app in a desktop window")
 parser.add_argument("app", type=Path)
+parser.add_argument("--backend", choices=("auto", "tk", "wayland"), default="auto")
 parser.add_argument("--app-id", help="Stable desktop identifier, for example org.example.Notes")
 mode = parser.add_mutually_exclusive_group()
 mode.add_argument("--smoke", action="store_true")
@@ -20,7 +22,16 @@ if args.app_id is not None and (
     or not re.fullmatch(r"[A-Za-z][A-Za-z0-9-]*(?:\.[A-Za-z][A-Za-z0-9-]*)+", args.app_id)
 ):
     parser.error("expected a reverse DNS app ID of at most 128 characters, such as org.example.Notes")
-if importlib.util.find_spec("_tkinter") is None:
+wayland = args.backend == "wayland" or (
+    args.backend == "auto" and sys.platform == "linux"
+    and os.environ.get("WAYLAND_DISPLAY") and not os.environ.get("DISPLAY")
+)
+if wayland:
+    if sys.platform != "linux":
+        parser.error("The native Wayland backend requires Linux")
+    if importlib.util.find_spec("gi") is None:
+        parser.error("Use /usr/bin/python3 with python3-gi and gir1.2-gtk-4.0 for Wayland")
+elif importlib.util.find_spec("_tkinter") is None:
     parser.error("Install Python with Tk support (see standalone/desktop/README.md)")
 if not shutil.which("blood"):
     parser.error("Install Blood 0.0.30 and put blood on PATH")
@@ -63,7 +74,7 @@ with tempfile.TemporaryDirectory(dir=out) as tmp:
         if sys.platform == "darwin":
             identity += ["--osx-bundle-identifier", args.app_id]
     if args.bundle:
-        if importlib.util.find_spec("PyInstaller") is None:
+        if not wayland and importlib.util.find_spec("PyInstaller") is None:
             parser.error("Install PyInstaller 6.22.3 to bundle an app")
         name = args.app.resolve().name
         if not re.fullmatch(r"[a-zA-Z][a-zA-Z0-9_-]{0,63}", name):
@@ -75,6 +86,24 @@ with tempfile.TemporaryDirectory(dir=out) as tmp:
             parser.error("Choose a new output path")
         folder = project / "dist"
         program = name.capitalize()
+    if wayland:
+        folder = project / "wayland"
+        folder.mkdir()
+        desktop = Path(__file__).resolve().parent
+        shutil.copy2(desktop / "runtime.py", folder)
+        shutil.copy2(library, folder)
+        if args.app_id:
+            shutil.copy2(app_file, folder)
+        launcher = folder / (program if args.bundle else "Preview")
+        launcher.write_text("#!/usr/bin/python3 -B\n" + (desktop / "wayland.py").read_text(encoding="utf8"), encoding="utf8")
+        launcher.chmod(0o755)
+        (folder / "title.txt").write_text(args.app.resolve().name, encoding="utf8")
+        if args.bundle:
+            shutil.copytree(folder, target)
+            print(target)
+            sys.exit(0)
+        sys.exit(subprocess.run([sys.executable, "-B", launcher] + (["--smoke"] if args.smoke else [])).returncode)
+    if args.bundle:
         result = subprocess.run(
             [
                 sys.executable,

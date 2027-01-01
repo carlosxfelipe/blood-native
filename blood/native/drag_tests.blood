@@ -202,7 +202,9 @@ test "saving the state ends the drag first" {
     let t = card()
     t.press("card")
     t.move_by("card", 50.0, 0.0, 64.0)
+    assert t.app.dragging()
     t.app.let_go(on_card)
+    assert !t.app.dragging()
     assert t.app.state.last.phase is .Cancel
     assert !t.app.state.x.held
     let seen = t.app.state.log.len()
