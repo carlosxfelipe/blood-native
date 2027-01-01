@@ -18,7 +18,9 @@ Score a point on each device. Undo removes the last point entered on that device
 
 ## Next match
 
-Add the small Next match widget on the iPhone, then close the app. Its local demo schedule starts when WidgetKit requests the first timeline. Match 1 and Match 2 kick off 15 and 30 minutes later. Check the second entry opens Match 2. Repeated taps select the same match without pushing another screen. After both kickoffs it shows No matches. WidgetKit controls refresh timing. Reinstall to reset the schedule. The link selects the next match to start and leaves any current Live Activity intact.
+Add the small Next match widget on the iPhone, then close the app. Its local demo schedule starts when WidgetKit requests the first timeline. Match 1 and Match 2 kick off 15 and 30 minutes later. Check the second entry opens Match 2. Repeated taps select the same match without pushing another screen. After both kickoffs it shows No matches. WidgetKit controls refresh timing. Reinstall the phone app to reset the widget schedule. Reinstalling can also clear its score.
+
+If the watch still has the previous score, open both paired apps and wait for the phone to receive the watch snapshot. Finish any live match. Choose **Reset pair** on the phone, then **Reset both scores**. This discards points on both devices. Wait until both show zero before scoring. The new match number used for syncing is higher than either saved number, so delayed points from before the reset are ignored. The link selects the next match to start and leaves any current Live Activity intact.
 
 ## Live score
 

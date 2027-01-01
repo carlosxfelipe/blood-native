@@ -20,6 +20,11 @@ struct Score: Codable, Equatable {
         revision += 1
     }
 
+    func newMatch(after watchEpoch: Int64) -> Score? {
+        let next = score_reset_epoch(epoch, watchEpoch)
+        return next > 0 ? Score(epoch: next) : nil
+    }
+
     mutating func receive(_ peer: Score, fromPhone: Bool) {
         let action = score_newer(epoch, seen, peer.epoch, peer.revision)
         guard action != 0 else { return }

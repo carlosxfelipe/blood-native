@@ -29,6 +29,12 @@ pub fn newer(epoch: i64, seen: i64, incoming: i64, revision: i64) -> i32 {
     if incoming > epoch { 2 } else if incoming == epoch && revision > seen { 1 } else { 0 }
 }
 
+@export("score_reset_epoch")
+pub fn reset_epoch(phone: i64, watch: i64) -> i64 {
+    let latest = if phone > watch { phone } else { watch }
+    if latest == 0x7fffffffffffffff { 0 } else { latest + 1 }
+}
+
 @export("score_select")
 pub fn select(selected: i32, incoming: i32) -> i32 {
     if incoming == 1 || incoming == 2 { incoming } else { selected }
@@ -74,4 +80,15 @@ test "schedule advances on each kickoff and a repeated tap stays on the same mat
     assert next_match(20, 10, 20) == 0
     assert select(select(1, 2), 2) == 2
     assert select(2, 9) == 2
+}
+
+test "a paired reset after reinstall advances past both devices" {
+    let fresh = reset_epoch(1, 17)
+    assert fresh == 18
+    assert newer(17, 10, fresh, 0) == 2
+    assert newer(fresh, 0, 17, 11) == 0
+    assert newer(fresh, 0, 1, 12) == 0
+    assert reset_epoch(17, 1) == 18
+    assert reset_epoch(17, 17) == 18
+    assert reset_epoch(1, 0x7fffffffffffffff) == 0
 }

@@ -12,7 +12,15 @@ final class Board: NSObject, ObservableObject, WCSessionDelegate {
     #if os(iOS)
     @Published var activity = Activity<Match>.activities.first
     @Published var note = ""
+    @Published var watchEpoch: Int64 = 0
     private var updates: Task<Void, Never>?
+
+    func resetPair() {
+        guard watchEpoch > 0, let fresh = score.newMatch(after: watchEpoch) else { return }
+        score = fresh
+        note = "New match saved. Wait for both scores to reset."
+        save()
+    }
 
     func start() {
         guard ActivityAuthorizationInfo().areActivitiesEnabled else {
@@ -20,7 +28,7 @@ final class Board: NSObject, ObservableObject, WCSessionDelegate {
             return
         }
         do {
-            let fresh = Score(epoch: score.epoch + 1)
+            guard let fresh = score.newMatch(after: watchEpoch) else { return }
             activity = try Activity.request(attributes: Match(number: selected),
                 content: ActivityContent(state: .init(score: fresh.text, finished: false),
                                          staleDate: Date().addingTimeInterval(60)))
@@ -95,6 +103,7 @@ final class Board: NSObject, ObservableObject, WCSessionDelegate {
             #if os(watchOS)
             self.score.receive(peer, fromPhone: true)
             #else
+            self.watchEpoch = max(self.watchEpoch, peer.epoch)
             self.score.receive(peer, fromPhone: false)
             #endif
             guard before != self.score else { return }
@@ -113,6 +122,7 @@ final class Board: NSObject, ObservableObject, WCSessionDelegate {
 
 @main struct ScoreApp: App {
     @StateObject var board = Board()
+    @State private var confirmReset = false
 
     var body: some Scene {
         WindowGroup {
@@ -132,6 +142,13 @@ final class Board: NSObject, ObservableObject, WCSessionDelegate {
                     Button("Finish match \(live.attributes.number)") { board.update(finish: true) }
                 } else {
                     Button("Start new live match") { board.start() }
+                    if board.watchEpoch > 0 {
+                        Button("Reset pair") { confirmReset = true }
+                            .confirmationDialog("Clear points on both devices?", isPresented: $confirmReset,
+                                                titleVisibility: .visible) {
+                                Button("Reset both scores", role: .destructive) { board.resetPair() }
+                            }
+                    }
                 }
                 Text(board.note).font(.caption)
                 #endif
@@ -170,6 +187,18 @@ func smoke() {
     watch.receive(phone, fromPhone: true)
     phone.receive(offline, fromPhone: false)
     precondition(watch == phone && phone.text == "0 – 0")
+    watch.tap(1)
+    let late = watch
+    phone = Score()
+    phone.receive(watch, fromPhone: false)
+    precondition(phone == Score())
+    phone = phone.newMatch(after: watch.epoch)!
+    watch.receive(phone, fromPhone: true)
+    precondition(watch == phone && watch.epoch == 3)
+    watch.tap(2)
+    phone.receive(watch, fromPhone: false)
+    phone.receive(late, fromPhone: false)
+    precondition(phone.text == "0 – 1" && phone.text == watch.text)
     let url = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
     try! "passed".write(to: url.appendingPathComponent("score-test"), atomically: true, encoding: .utf8)
 }
