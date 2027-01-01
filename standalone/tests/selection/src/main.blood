@@ -1,0 +1,23 @@
+namespace app
+
+@derive(Eq, std.Json)
+pub struct State { name: str = "abcde", changes: i64 = 0 }
+
+@derive(Eq)
+pub enum Msg { Typed(str) }
+
+pub fn on(mut s: State, move msg: Msg, mut cmds: native.Cmds<Msg>) {
+    if msg is .Typed(t) {
+        s.name = t.clone()
+        s.changes += 1
+        if s.changes == 1 { cmds.select_text("page/name", 1, 3) }
+        if s.changes == 2 { cmds.select_text("page/name", 3, 3) }
+    }
+}
+
+pub fn draw(s: State, mut v: native.View<Msg>) {
+    v.col("page", native.Style { flex: 1.0, padding_top: 120.0, padding_x: 20.0, gap: 18.0, background: native.WHITE }) { v =>
+        v.field("name", s.name, native.Field {}, native.Style { height: 60.0, border_width: 2.0, font_size: 22.0, color: native.rgb(0x212121) }) { move t => .Typed(move t) }
+        v.text("value", "${s.name} (${s.changes})", native.Style { font_size: 24.0, color: native.rgb(0x212121) })
+    }
+}
