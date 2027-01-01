@@ -61,6 +61,16 @@ def file_pattern(ext):
     return "*." + ext
 
 
+def file_patterns(types, method):
+    patterns = []
+    for ext in types:
+        pattern = file_pattern(ext)
+        if method != "saveFile" and pattern != "*." + ext:
+            patterns.append("*." + ext)
+        patterns.append(pattern)
+    return tuple(patterns)
+
+
 def dialog_options(method, args):
     values = json.loads(args)
     if values == []:
@@ -91,7 +101,10 @@ def dialog_options(method, args):
             if "filters" in fields:
                 raise ValueError
             types = extensions(fields["extensions"])
-            options["filetypes"] = [(ext.upper(), file_pattern(ext)) for ext in types]
+            options["filetypes"] = []
+            for ext in types:
+                patterns = file_patterns([ext], method)
+                options["filetypes"].append((ext.upper(), patterns[0] if len(patterns) == 1 else patterns))
             first = types[0]
         else:
             filters = fields["filters"]
@@ -109,7 +122,7 @@ def dialog_options(method, args):
                     raise ValueError
                 if not groups:
                     first = types[0]
-                groups.append((dialog_text(group["label"]), tuple(map(file_pattern, types))))
+                groups.append((dialog_text(group["label"]), file_patterns(types, method)))
             options["filetypes"] = groups
         if method == "saveFile":
             options["defaultextension"] = "." + first

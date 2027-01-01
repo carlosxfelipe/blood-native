@@ -80,7 +80,12 @@ class DialogTests(unittest.TestCase):
         interp = tk.Tcl()
         for method in ("saveFile", "openFile", "openFiles"):
             options = dialog_options(method, '[{"extensions":["mp4"]}]')
-            pattern = options["filetypes"][0][1]
+            patterns = options["filetypes"][0][1]
+            if method == "saveFile":
+                pattern = patterns
+            else:
+                literal, pattern = patterns
+                self.assertEqual(literal, "*.mp4")
             for name in ("clip.mp4", "clip.MP4", "clip.Mp4"):
                 self.assertTrue(interp.call("string", "match", pattern, name))
             self.assertFalse(interp.call("string", "match", pattern, "clip.mp4x"))

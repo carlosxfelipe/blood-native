@@ -97,7 +97,7 @@ export function checkVersions(project) {
       const version = installed(project, dependency)?.version ?? null
       let status = 'mismatch'
       if (version === null) status = Object.hasOwn(optional, dependency) ? 'optional' : 'missing'
-      else if (semver.satisfies(version, expected)) status = 'compatible'
+      else if (semver.satisfies(version, expected, { includePrerelease: true })) status = 'compatible'
       else if (excluded(expected, exclusions.get(dependency))) status = 'excluded'
       return { dependency, version, expected, status }
     })
