@@ -308,7 +308,7 @@ plasma watch both mycounter --keep-state
 
 Tap **More** twice on the iPhone and once on Android. Change the button label in `mycounter/src/main.blood` and save. Each app relaunches and restores its own count. Restart Watch to begin a fresh session.
 
-Watch saves the app’s state and list positions in each device’s app cache. Use test data only. The snapshot can contain everything in `State` and can remain there after Watch stops. The app starts fresh if the snapshot is missing, incompatible or larger than 1 MiB. A regular build does not include the session.
+Watch saves the app’s state and list positions in each device’s app cache. During a drag, Watch keeps the last saved snapshot until the gesture ends. Use test data only. The snapshot can contain everything in `State` and can remain there after Watch stops. The app starts fresh if the snapshot is missing, incompatible or larger than 1 MiB. A regular build does not include the session.
 
 Watch follows files in the app's src folder, plasma.json and plasma.name. It batches quick saves and waits for the current build to finish. If compilation fails, fix the error and save again. Stop with Ctrl+C.
 

@@ -1,0 +1,21 @@
+appId: dev.bloodnative.updatetest
+---
+- launchApp:
+    clearState: true
+- assertVisible: Embedded
+- tapOn: Check for updates
+- assertVisible: Available
+- tapOn: Fetch
+- assertVisible: Downloaded
+- tapOn: Restart now
+- extendedWaitUntil:
+    visible: Updated
+    timeout: 30000
+- tapOn: Check for updates
+- assertVisible: Rollback available
+- tapOn: Fetch
+- assertVisible: Rollback ready
+- tapOn: Restore embedded
+- extendedWaitUntil:
+    visible: Embedded
+    timeout: 30000

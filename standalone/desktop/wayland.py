@@ -162,8 +162,10 @@ class Window:
             widget = self.widgets.get(slot)
             if command == "focus" and widget:
                 widget.grab_focus()
-            elif command == "blur":
-                self.root.set_focus(None)
+            elif command == "blur" and widget:
+                focused = self.root.get_focus()
+                if focused and (focused is widget or focused.is_ancestor(widget)):
+                    self.root.set_focus(None)
         for token, delay in self.runtime.timer_requests:
             if token in self.timers:
                 GLib.source_remove(self.timers.pop(token))
@@ -186,8 +188,14 @@ def smoke(window):
     if not window.root.get_mapped():
         raise RuntimeError("The Wayland surface did not map")
     if window.title.lower() == "form":
-        find(Gtk.Entry).set_text("Ada")
+        entry = find(Gtk.Entry)
+        entry.grab_focus()
+        window.runtime.focus_requests.append(("blur", -1))
+        entry.set_text("Ada")
         yield
+        focused = window.root.get_focus()
+        if not focused or not (focused is entry or focused.is_ancestor(entry)):
+            raise RuntimeError("A stale blur cleared the focused entry")
         find(Gtk.Label, "Welcome, Ada")
         find(Gtk.Switch).set_active(True)
         yield

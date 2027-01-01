@@ -1,0 +1,59 @@
+namespace app
+
+pub struct State { step: str = "Starting", rollback: bool = false }
+
+@derive(Eq)
+pub enum Msg { Status(UpdateStatusResult), Check, Checked(CheckForUpdateResult), Fetch, Fetched(FetchUpdateResult), Apply, Applied(ActivateUpdateResult) }
+
+pub fn on(mut s: State, move msg: Msg, mut _: native.Cmds<Msg>) {
+    s.step = match move msg {
+        .Status(r) => match move r {
+            .Ok(info) => if !info.enabled { "Disabled" } else if info.embedded { "Embedded" } else { "Updated" }
+            _ => "Unavailable"
+        }
+        .Check => "Checking"
+        .Checked(r) => match move r {
+            .Ok(info) => if info.isRollBackToEmbedded { "Rollback available" } else if info.isAvailable { "Available" } else { "Current" }
+            .Failed(reason) => move reason
+            _ => "Check failed"
+        }
+        .Fetch => "Fetching"
+        .Fetched(r) => match move r {
+            .Ok(info) => {
+                s.rollback = info.isRollBackToEmbedded
+                if s.rollback { "Rollback ready" } else if info.isNew { "Downloaded" } else { "Current" }
+            }
+            .Failed(reason) => move reason
+            _ => "Fetch failed"
+        }
+        .Apply => "Reloading"
+        .Applied(r) => match move r {
+            .Ok => "Restart requested"
+            .Failed(reason) => move reason
+            _ => "Reload failed"
+        }
+    }
+}
+
+pub fn draw(s: State, mut v: native.View<Msg>) {
+    if s.step == "Starting" {
+        update_status(mut v, "status") { move r => .Status(move r) }
+    } else if s.step == "Checking" {
+        check_for_update(mut v, "check") { move r => .Checked(move r) }
+    } else if s.step == "Fetching" {
+        fetch_update(mut v, "fetch") { move r => .Fetched(move r) }
+    } else if s.step == "Reloading" {
+        activate_update(mut v, "apply", s.rollback) { move r => .Applied(move r) }
+    }
+    v.col("screen", native.Style { flex: 1.0, align: .Center, justify: .Center, gap: 24.0, background: native.WHITE }) { v =>
+        v.text("step", s.step, native.Style { font_size: 20.0, color: native.rgb(0x101011) })
+        let button = native.Style { padding_x: 18.0, padding_y: 14.0, radius: 12.0, background: native.rgb(0xC4122F), color: native.WHITE }
+        if s.step == "Embedded" || s.step == "Updated" {
+            v.button("check", "Check for updates", .Check, button)
+        } else if s.step == "Available" || s.step == "Rollback available" {
+            v.button("fetch", "Fetch", .Fetch, button)
+        } else if s.step == "Downloaded" || s.step == "Rollback ready" {
+            v.button("apply", if s.rollback { "Restore embedded" } else { "Restart now" }, .Apply, button)
+        }
+    }
+}

@@ -399,7 +399,7 @@ final class Engine {
         let result = scratch.withUnsafeMutableBytes {
             bn_save(handle[0], handle[1], $0.baseAddress!.assumingMemoryBound(to: UInt8.self), $0.count)
         }
-        guard check(result) else { return }
+        guard check(result), result != UInt32.max else { return }
         guard result <= scratch.count else {
             lastSnapshot = Data()
             try? FileManager.default.removeItem(at: snapshotURL)

@@ -189,6 +189,7 @@ final class Engine implements AutoCloseable, Choreographer.FrameCallback {
             fail("save");
             return;
         }
+        if (length == 0xffffffffL) return;
         if (length > SNAPSHOT_LIMIT) {
             if (lastSnapshot != null) snapshot.delete();
             lastSnapshot = null;

@@ -304,8 +304,9 @@ test('cancelled and overlapping Expo fetches cannot activate, and a failed reloa
   const answers: unknown[] = []
   const stop = services.call('ExpoUpdates', 'fetchUpdateAsync', '[]', (...reply) => answers.push(reply))
   assert.equal((await call('fetchUpdateAsync'))[1], 409)
-  stop!()
   finish()
+  await Promise.resolve()
+  stop!()
   await new Promise(resolve => setImmediate(resolve))
   assert.deepEqual(answers, [])
   assert.equal((await call('activateUpdate', [false]))[1], 409)

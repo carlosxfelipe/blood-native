@@ -540,6 +540,10 @@ priv fn Runtime.can_drag<S: std.Storable, Msg: std.Clone + std.Storable>(r: Runt
     at != NONE && r.view.tree.nodes[at.to_u64()].flags & F_DRAG != 0
 }
 
+pub fn Runtime.dragging<S: std.Storable, Msg: std.Clone + std.Storable>(r: Runtime<S, Msg>) -> bool {
+    r.grab.live
+}
+
 pub fn Runtime.let_go<S: std.Storable, Msg: std.Clone + std.Storable>(mut r: Runtime<S, Msg>, on: fn(mut S, move Msg, mut Cmds<Msg>) -> ()) {
     r.grab = Grab {}
     let parting = std.mem.replace(mut r.parting, .None)

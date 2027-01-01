@@ -40,20 +40,23 @@ export function updateMethods(): Record<string, Method> {
       if (typeof native[activate ? 'reload' : method] !== 'function') return answer(false, 404, 'Update method unavailable')
       busy = true
       let cancelled = false
+      let fetched: typeof pending
       const run = async () => {
         if (method === 'checkForUpdateAsync') return native.checkForUpdateAsync()
         pending = undefined
         if (method === 'activateUpdate') return native.reload(null)
         const result = await native.fetchUpdateAsync()
         if (!cancelled) {
-          if (result?.isNew === true && result.isRollBackToEmbedded === false) pending = 'update'
-          if (result?.isNew === false && result.isRollBackToEmbedded === true) pending = 'rollback'
+          if (result?.isNew === true && result.isRollBackToEmbedded === false) fetched = 'update'
+          if (result?.isNew === false && result.isRollBackToEmbedded === true) fetched = 'rollback'
         }
         return result
       }
       run().then(value => JSON.stringify(value ?? null)).then(body => {
         busy = false
-        if (!cancelled) answer(true, 200, body)
+        if (cancelled) return
+        if (method === 'fetchUpdateAsync') pending = fetched
+        answer(true, 200, body)
       }, error => {
         busy = false
         if (!cancelled) answer(false, 0, text(error))

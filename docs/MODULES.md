@@ -48,6 +48,8 @@ A capability check never grants permission. Test the actual interaction on a dev
 
 ## Activate an Expo update
 
+[Run the local update and rollback test](../packages/blood-native/tests/updates/README.md) with a release build and a loopback server.
+
 Run `npx blood-native add updates` in an app configured for [Expo Updates](https://docs.expo.dev/versions/latest/sdk/updates/). Use a release build with the same runtime version as the update. Compiled Blood changes still require a new native build.
 
 1. Call `update_status` to read `enabled`, `runtimeVersion` and `embedded`. If the module is missing or disabled, keep the current screen usable.

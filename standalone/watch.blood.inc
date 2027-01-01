@@ -4,6 +4,7 @@ pub fn save(lo: u32, hi: u32, mut out: [u8]) -> u32 {
     let h = join(lo, hi)
     let .Some(b) = std.hot.try_box_take<Box>(h) else { return 0 }
     defer { std.hot.box_put<Box>(h, move b) }
+    if b.app.dragging() { return 0xFFFFFFFF }
     let spots = std.json.encode(b.app.spots())
     let state = std.json.encode(b.app.state)
     let text = "$spots\n$state"
