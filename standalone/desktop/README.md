@@ -64,6 +64,14 @@ To show a separate filter for each extension, pass `[{"extensions":["md","txt"]}
 
 Use plain extensions without a dot or wildcard. The first extension is the default for saving. Filters apply to single and multiple file selection and saving. A folder picker accepts only `title` and `initialDirectory`. Invalid options return status 400 before a picker opens.
 
+Each filter can specify MIME types in place of extensions. For example, this picker has separate entries for photos and videos.
+
+```json
+[{"filters":[{"label":"Photos","mimeTypes":["image/jpeg","image/png"]},{"label":"Videos","mimeTypes":["video/*"]}]}]
+```
+
+The picker maps MIME types to file extensions using Python’s built-in table. A type with no matching extensions returns 400. Omit filters to show every file. Linux matches mixed case, so an `mp4` filter includes `.MP4` and `.Mp4`. The picker only checks names. Use explicit extensions when a particular save suffix matters.
+
 ## Show a file in its folder
 
 In Form, choose **Open file**, then **Show in folder**. To request this from Blood, pass one absolute path in a JSON array. Encode the path so quotes and backslashes survive.
