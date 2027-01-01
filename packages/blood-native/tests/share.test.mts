@@ -8,7 +8,7 @@ import { join } from 'node:path'
 import { test, type TestContext } from 'node:test'
 import { createApp } from '../tools/create.mjs'
 import { openProject, repository } from '../tools/project.mjs'
-import { pagesAddress, share, writeShare } from '../tools/share.mjs'
+import { pagesAddress, share, withoutPassword, writeShare } from '../tools/share.mjs'
 import { fetchSource, packSource } from '../tools/source.mjs'
 
 const address = 'https://ada.github.io/hop/'
@@ -78,14 +78,22 @@ test('a chat finds a name and a picture behind the link', async (t) => {
 test('a shared app goes to its own branch, and the next one takes its place', async (t) => {
   const { root, remote } = published(t)
   const said: string[] = []
-  await share(openProject(root), { url: address, publish: true }, (line: string) => said.push(line))
-  assert.ok(said.at(-1)!.startsWith(`${address}\n`))
+  const url = await serve(t, '', 404)
+  await share(openProject(root), { url, publish: true }, (line: string) => said.push(line))
+  assert.ok(said.at(-1)!.includes(url))
   const first = git(remote, 'rev-parse', 'gh-pages')
   const names = git(remote, 'ls-tree', '--name-only', 'gh-pages').split('\n')
   for (const name of ['index.html', 'app.wasm', 'runtime.js', 'icon.png', '.nojekyll']) assert.ok(names.includes(name), name)
-  await share(openProject(root), { url: address, copy: true, publish: true }, () => {})
+  const clone = join(scratch(t), 'clone')
+  git(root, 'clone', '-b', 'gh-pages', remote, clone)
+  writeFileSync(join(clone, 'CNAME'), 'custom.example')
+  git(clone, 'add', 'CNAME')
+  git(clone, '-c', 'user.name=Ada', '-c', 'user.email=a@example.com', 'commit', '-m', 'Custom domain')
+  git(clone, 'push', 'origin', 'gh-pages')
+  await share(openProject(root), { url, copy: true, publish: true }, () => {})
   assert.notEqual(git(remote, 'rev-parse', 'gh-pages'), first)
-  assert.equal(git(remote, 'rev-list', '--count', 'gh-pages'), '1')
+  assert.equal(git(remote, 'rev-list', '--count', 'gh-pages'), '3')
+  assert.equal(git(remote, 'show', 'gh-pages:CNAME'), 'custom.example')
   assert.ok(git(remote, 'ls-tree', '--name-only', 'gh-pages').includes('source.json'))
   assert.equal(git(root, 'status', '--porcelain', '--untracked-files=no'), '')
 })
@@ -132,10 +140,11 @@ test('a link without code says what its author can do', async (t) => {
 test('preview shows the destination and staged files before publishing anything', async (t) => {
   const { root, remote } = published(t)
   const said: string[] = []
-  await share(openProject(root), { url: address }, (line: string) => said.push(line))
+  const url = await serve(t, '', 404)
+  await share(openProject(root), { url }, (line: string) => said.push(line))
   assert.equal(git(remote, 'branch', '--list'), '')
   const plan = said.join('\n')
-  assert.ok(plan.includes(address) && plan.includes('gh-pages'))
+  assert.ok(plan.includes(url) && plan.includes('gh-pages'))
   for (const name of ['.nojekyll', 'index.html', 'app.wasm', 'runtime.js']) assert.ok(plan.includes(name))
   assert.ok(!plan.includes('source.json'))
   assert.ok(plan.includes('--publish'))
@@ -160,10 +169,26 @@ test('shared pictures keep their names and are not replaced by the launcher', as
   createApp(folder, { install: false, say: () => {}, source })
   for (const name of ['icon.png', 'été (1).png']) assert.equal(readFileSync(join(folder, 'assets', name), 'utf8'), name)
   const icon = JSON.parse(readFileSync(join(folder, 'app.json'), 'utf8')).expo.icon
+  assert.equal(JSON.parse(readFileSync(join(folder, 'app.json'), 'utf8')).expo.ios.icon, icon)
   assert.equal(readFileSync(join(folder, icon), 'utf8'), 'launcher')
 })
 
 test('a source bundle needs the Blood package descriptor', async (t) => {
   const files = { 'src/main.blood': Buffer.from('namespace app').toString('base64') }
   await assert.rejects(fetchSource(await serve(t, JSON.stringify({ version: 1, files }))), /no code/)
+})
+
+test('a password in the address of the repository is not shown', () => {
+  assert.equal(withoutPassword('https://ada:secret@github.com/Ada/hop.git'), 'https://github.com/Ada/hop.git')
+  assert.equal(withoutPassword("fatal: unable to access 'https://secret@github.com/Ada/hop.git/'"), "fatal: unable to access 'https://github.com/Ada/hop.git/'")
+  assert.equal(withoutPassword('git@github.com:Ada/hop.git'), 'git@github.com:Ada/hop.git')
+})
+
+
+test('only a missing site permits first publication', async (t) => {
+  const { root } = published(t)
+  for (const status of [200, 403, 500]) {
+    const url = await serve(t, '', status)
+    await assert.rejects(share(openProject(root), { url, publish: true }, () => {}), /already|Cannot confirm/)
+  }
 })

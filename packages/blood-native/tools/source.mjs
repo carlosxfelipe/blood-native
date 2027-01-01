@@ -80,6 +80,7 @@ export function unpackSource(folder, { files, dependencies }, say) {
     const config = join(folder, 'app.json')
     const app = readJson(config)
     app.expo.icon = './launcher.png'
+    if (app.expo.ios) app.expo.ios.icon = './launcher.png'
     writeFileSync(config, `${JSON.stringify(app, null, 2)}\n`)
   }
   const path = join(folder, 'package.json')

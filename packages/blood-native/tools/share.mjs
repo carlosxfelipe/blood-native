@@ -1,22 +1,32 @@
-import { execFileSync } from 'node:child_process'
-import { copyFileSync, cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { extname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { execFileSync } from 'node:child_process'
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, extname, join } from 'node:path'
 import { packSource } from './source.mjs'
 import { exportWeb, readConfig, tabIcon } from './web.mjs'
 
-const own = fileURLToPath(new URL('..', import.meta.url))
+const own = fileURLToPath(new URL("..", import.meta.url))
 const BRANCH = 'gh-pages'
 const MARK = '.blood-native-share'
 
 const quoted = (text) => text.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')
 
+export const withoutPassword = (text) => text.replace(/(\w+:\/\/)[^/@\s]*@/g, '$1')
+
 function git(folder, args) {
   try {
-    return execFileSync('git', args, { cwd: folder, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim()
+    return execFileSync('git', args, { cwd: folder, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 1 << 26 }).trim()
   } catch (error) {
-    throw new Error(error.code === 'ENOENT' ? 'git was not found. Install it, or use --out <folder>.' : `git ${args[0]} failed.\n${error.stderr}`)
+    throw new Error(error.code === 'ENOENT' ? 'git was not found. Install it, or use --out <folder>.' : `git ${args[0]} failed.\n${withoutPassword(String(error.stderr))}`)
+  }
+}
+
+function person(folder, key) {
+  try {
+    return git(folder, ['config', key])
+  } catch {
+    throw new Error(`git has no ${key} yet. Set it with: git config ${key} "..."`)
   }
 }
 
@@ -84,6 +94,30 @@ export async function writeShare(project, out, { address, picture = '', copy = f
   writeFileSync(path, page)
 }
 
+function filesIn(folder) {
+  return readdirSync(folder, { recursive: true, withFileTypes: true })
+    .filter((entry) => {
+      if (entry.isSymbolicLink() || /[\r\n]/.test(entry.name)) throw new Error('Use regular files with single-line names for sharing.')
+      return entry.isFile()
+    })
+    .map((entry) => join(entry.parentPath, entry.name).slice(folder.length + 1).split('\\').join('/'))
+    .sort()
+}
+
+function size(bytes) {
+  return bytes < 1024 ? `${bytes} B` : bytes < 1024 * 1024 ? `${Math.round(bytes / 1024)} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`
+}
+
+async function answers(address) {
+  const response = await fetch(address, { signal: AbortSignal.timeout(10000), redirect: 'manual' })
+  await response.body?.cancel()
+  if (response.status === 404) return false
+  if (!response.ok) throw new Error('Cannot confirm that the destination is empty (HTTP ' + response.status + ').')
+  return true
+}
+
+const elsewhere = 'Use --out <folder> and --url <address> to put the app somewhere else.'
+
 export async function share(project, { out = '', url = '', picture = '', copy = false, publish = false }, say) {
   if (out && publish) throw new Error('Choose --out or --publish.')
   if (out) {
@@ -94,34 +128,62 @@ export async function share(project, { out = '', url = '', picture = '', copy = 
   }
   const remote = git(project.root, ['remote', 'get-url', '--push', 'origin'])
   const address = url ? checkedAddress(url) : pagesAddress(remote)
-  if (!address) throw new Error('The app is not in a GitHub repository. Use --out <folder> and --url <address> to put it somewhere else.')
-  const folder = mkdtempSync(join(tmpdir(), 'blood-native-share-'))
+  if (!address) throw new Error(`The app is not in a GitHub repository. ${elsewhere}`)
+  const author = { name: person(project.root, 'user.name'), email: person(project.root, 'user.email') }
+  const work = mkdtempSync(join(tmpdir(), 'blood-native-share-'))
+  const site = join(work, 'site')
+  const branch = join(work, 'branch')
   try {
-    git(folder, ['init', '--quiet'])
-    const [before] = git(folder, ['ls-remote', remote, `refs/heads/${BRANCH}`]).split('\t')
-    if (before) {
-      git(folder, ['fetch', '--quiet', '--depth', '1', remote, BRANCH])
-      if (!git(folder, ['ls-tree', '--name-only', 'FETCH_HEAD']).split('\n').includes(MARK)) {
-        throw new Error(`The branch ${BRANCH} has a site that blood-native didn't make, so it stays as it is. Use --out <folder> and --url <address>.`)
+    mkdirSync(branch)
+    git(branch, ['init', '--quiet'])
+    for (const [key, value] of Object.entries({ 'user.name': author.name, 'user.email': author.email, 'core.autocrlf': 'false' })) git(branch, ['config', key, value])
+    let mine = []
+    if (git(branch, ['ls-remote', remote, `refs/heads/${BRANCH}`])) {
+      git(branch, ['fetch', '--quiet', '--depth', '1', remote, BRANCH])
+      git(branch, ['checkout', '--quiet', '--detach', 'FETCH_HEAD'])
+      if (!existsSync(join(branch, MARK))) throw new Error(`The branch ${BRANCH} has a site that blood-native didn't make, so it stays as it is. ${elsewhere}`)
+      if (git(branch, ['ls-files', '--stage']).split('\n').some(line => line.startsWith('120000 '))) {
+        throw new Error('The Pages branch contains symbolic links. ' + elsewhere)
       }
+      mine = readFileSync(join(branch, MARK), 'utf8').split('\n').filter(Boolean)
+    } else if (await answers(address)) {
+      throw new Error(`There is a site at ${address} already, so it stays as it is. ${elsewhere}`)
     }
-    const site = join(folder, 'site')
     await writeShare(project, site, { address, picture, copy })
-    for (const name of [MARK, '.nojekyll']) writeFileSync(join(site, name), '')
-    cpSync(site, folder, { recursive: true })
-    rmSync(site, { recursive: true })
-    git(folder, ['add', '--all'])
-    const files = git(folder, ['ls-files'])
-    say(`Public preview for ${address} from origin/${BRANCH}\n${files}`)
+    writeFileSync(join(site, '.nojekyll'), '')
+    writeFileSync(join(site, MARK), [...filesIn(site), MARK].map((name) => `${name}\n`).join(''))
+    const files = filesIn(site)
+    const there = git(branch, ['ls-files', '-z']).split('\0').filter(Boolean)
+    const others = there.filter((name) => !mine.includes(name))
+    const taken = others.find((name) => files.includes(name))
+    if (taken) throw new Error(`${taken} on the branch ${BRANCH} is not from blood-native, so it stays as it is. ${elsewhere}`)
+    const gone = there.filter((name) => mine.includes(name) && !files.includes(name))
+    say(`Link        ${address}`)
+    say(`Goes to     ${withoutPassword(remote)}, branch ${BRANCH}`)
+    say(`Written by  ${author.name} <${author.email}>, which the commit shows`)
+    say(`\nEveryone can open these files:\n`)
+    for (const name of files) say(`  ${size(statSync(join(site, name)).size).padStart(7)}  ${name}`)
+    if (gone.length) say(`\nThese go away:\n\n${gone.map((name) => `  ${name}`).join('\n')}`)
+    if (others.length) say(`\nThese are not from blood-native and stay:\n\n${others.map((name) => `  ${name}`).join('\n')}`)
+    say('\nText in your Blood code is in app.wasm, so a key or a password there is public too.')
     if (!publish) {
-      say('Nothing published. Repeat with --publish to publish these files.')
-      return
+      say('\nNothing was sent. Repeat with --publish to publish these files.')
+      return false
     }
-    for (const key of ['user.name', 'user.email']) git(folder, ['config', key, git(project.root, ['config', key])])
-    git(folder, ['commit', '--quiet', '--message', 'Share the app'])
-    git(folder, ['push', '--quiet', `--force-with-lease=refs/heads/${BRANCH}:${before}`, remote, `HEAD:refs/heads/${BRANCH}`])
+    for (const name of there) if (mine.includes(name)) rmSync(join(branch, name), { force: true })
+    for (const name of files) {
+      const target = join(branch, name)
+      mkdirSync(dirname(target), { recursive: true })
+      copyFileSync(join(site, name), target)
+    }
+    git(branch, ['add', '--all', '--force'])
+    if (git(branch, ['status', '--porcelain'])) {
+      git(branch, ['commit', '--quiet', '--message', 'Share the app'])
+      git(branch, ['push', '--quiet', remote, `HEAD:refs/heads/${BRANCH}`])
+    }
   } finally {
-    rmSync(folder, { recursive: true, force: true })
+    rmSync(work, { recursive: true, force: true })
   }
-  say(`${address}\n\nThat is the link. It can take a minute. If it stays empty, open the repository on GitHub, then Settings, Pages, and choose the branch ${BRANCH}.`)
+  say(`\n${address}\n\nThat is the link. It can take a minute. If it stays empty, open the repository on GitHub, then Settings, Pages, and choose the branch ${BRANCH}.`)
+  return true
 }
