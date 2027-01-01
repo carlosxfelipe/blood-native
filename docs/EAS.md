@@ -54,6 +54,6 @@ eas build --profile preview --platform android
 eas build --profile preview --platform ios
 ```
 
-Use the production profile only after configuring distribution credentials. The native build contains compiled Blood code. Rebuild to change it. These profiles do not implement executable over-the-air updates.
+Use the production profile only after configuring distribution credentials. The native build contains compiled Blood code. Rebuild to change it. To deliver compatible JavaScript and asset changes, configure [Expo Updates](MODULES.md#activate-an-expo-update) separately. Test download, explicit restart and rollback in a release build before choosing a distribution channel.
 
 The configuration and installer have been exercised locally. Hosted builds, store signing and submissions still need validation with a linked project.

@@ -922,7 +922,7 @@ Saves are written to a second file before replacing the saved file. An interrupt
 
 A save waits for a moment, so that many in a row are written once. When the app goes to the background it is written right away, also one from the message of `v.on_leave`.
 
-`@derive(std.Json)` on `State` is for hot reload. It lets the app keep its state when you save a file, and its lists and feeds return to the row they showed.
+With `@derive(std.Json)` on `State`, Expo can restore compatible app state and list positions after you edit a file. For Plasma, use [Watch with `--keep-state`](../standalone/README.md#rebuild-on-save) on a simulator or emulator. Watch restores up to 1 MiB from the app cache after a rebuild. A new watch session starts fresh. Use test data because snapshots can remain in the cache.
 
 ## Tests
 

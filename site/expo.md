@@ -13,6 +13,12 @@ cd my-app
 npx expo start
 ```
 
+These commands install the npm release. For features missing from your installed version, use the [source checkout instructions](https://github.com/erkamyaman/blood-native#start-with-expo).
+
 ### Open the app
 
 Scan the QR code with Expo Go. Open `src/main.blood` to edit your screen. See [Expo modules](/guide/expo-modules/) to call platform services from your app.
+
+### Test a release update
+
+A configured release build can download compatible JavaScript and assets. [Try the local update and rollback test](https://github.com/erkamyaman/blood-native/tree/main/packages/blood-native/tests/updates) to see both restart prompts. Compiled Blood changes need a new native build.

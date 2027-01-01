@@ -95,7 +95,16 @@ cd my-app
 npx expo start
 ```
 
-If you have another version of Blood, it downloads 0.0.30 the first time you build an app. [The guide](docs/GUIDE.md#the-version-of-blood) says how to choose another one.
+These commands use the npm release. Each version of Blood Native pins its own [Blood compiler](docs/GUIDE.md#the-version-of-blood). The source in this repository uses 0.0.30. The older npm package `blood-native@0.2.2` targets 0.0.23 and lacks the Updates recipe and two methods used by [Tour](examples/tour/README.md).
+
+To try the current source, run these commands from the repository root. The local CLI packs this checkout into the new app’s `vendor` folder.
+
+```sh
+npm ci
+node packages/blood-native/bin/blood-native.mjs new ../my-source-app
+cd ../my-source-app
+npx expo start
+```
 
 `doctor` checks your tools and says what is missing. `new` writes the app and installs its packages. Then scan the QR code with Expo Go, or press `i` or `a` for a simulator. The app is `src/main.blood`.
 
@@ -318,6 +327,8 @@ What was tried so far:
 | Release build | Simulator, iOS 27.2: Tour, Pint and News as machine code | Emulator, Android 16: Tour, Pint, News and Counter as machine code |
 | Plasma Tour | 20 screens on the iPhone 18 Pro simulator, iOS 27.2 | 19 screens on an arm64 API 36 emulator. The test skips the camera prompt. |
 | Physical devices | [Tour in Expo Go](https://github.com/erkamyaman/blood-native/discussions/136). Plasma testing pending. | Plasma testing pending. |
+
+On Linux, CI runs the GTK 4 Counter and Form under Weston with X11 disabled. The [desktop guide](standalone/desktop/README.md) lists runtime dependencies and the file operations that still need Tk.
 
 On Windows 11, a new app was tried in Expo Go on an emulator with Android 17, with hot reload.
 

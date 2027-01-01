@@ -88,7 +88,7 @@ Test success, unavailable hardware, denied permission where relevant, cancellati
 
 | Workflow | Standalone status and next check |
 | --- | --- |
-| Expo Go, Dev Client, Dev Menu, Metro and CLI | Local rebuild and install with [run.sh](../standalone/ios/run.sh). No QR client or state-preserving reload. Change a label and rebuild. |
+| Expo Go, Dev Client, Dev Menu, Metro and CLI | [Watch](../standalone/README.md#rebuild-on-save) rebuilds on save. Use `--keep-state` for compatible JSON state and list positions on simulators and emulators. Each save relaunches the app. No QR client. |
 | Build properties, native project generation, Workflows, Build and Simulators | Plasma builds a simulator app, an unprovisioned iPhone app and a debug Android APK. Signing for distribution, store builds and CI remain open. |
 | Submit and Metadata | No store upload workflow here. Validate a signed archive before adding distribution. |
 | Updates, manifests and fingerprints | [Bulletin](../standalone/updates/README.md) previews and rolls back text updates. Rebuild the binary when Blood changes. [Expo Update](https://docs.expo.dev/eas-update/how-it-works/) swaps compatible update assets. This host links the compiled Blood library into the executable. |
