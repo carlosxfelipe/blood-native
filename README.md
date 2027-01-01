@@ -308,7 +308,7 @@ This list covers the default Expo workflow. Check [Plasma feature coverage](docs
 
 ## Where it runs
 
-What was tried so far, on one Mac:
+What was tried so far:
 
 | | iOS | Android |
 | --- | --- | --- |
@@ -320,6 +320,8 @@ What was tried so far, on one Mac:
 On Windows 11, a new app was tried in Expo Go on an emulator with Android 17, with hot reload.
 
 On Arch Linux (`x86_64`, Node 22.17 with `NODE_OPTIONS=--experimental-strip-types`), `doctor`, `npm test`, creating a new app, its own tests, `npx blood-native export`, and `npx expo run:android --variant release` (installed and opened on a physical device running Android 16, `arm64-v8a`) passed. `npx expo start` with hot reload was not run in that check.
+
+On Ubuntu 26.04 (`x86_64`, Node 26.15, `clang` 21.1.8), `doctor`, `npm test`, `npm run check`, creating a new app, its own tests, `npx blood-native export`, `npm run web`, and starting Metro with `npx expo start` passed. `npx expo run:android` and hot reload on a device were not tried in that check.
 
 In the Android release build of Pint, the compiled app with its logic, view tree, diff and springs is a library of 384 KB. The rest of the 30 MB is React Native, Expo and the JavaScript copy.
 
