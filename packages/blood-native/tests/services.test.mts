@@ -185,3 +185,34 @@ test('inherited object properties are not resolved as native modules or view fun
   await foreign.call('toString', '[]', () => assert.fail('unexpected dispatch'))
   assert.deepEqual(warnings, ['Blood Native: toString of DemoView failed: there is no such function'])
 })
+
+test('clipboard probes leave text alone and paste only reads on request', async (t) => {
+  const services = new Services()
+  const call = (method: string, args: unknown[] = []) => new Promise((resolve) =>
+    services.call('clipboard', method, JSON.stringify(args), (...reply) => resolve(reply)))
+  let value: string | undefined
+  let reads = 0
+  assert.deepEqual(await call('read'), [false, 404, 'Install expo-clipboard and rebuild the app'])
+  expoModules.ExpoClipboard = {
+    async hasStringAsync() { return value !== undefined },
+    async getStringAsync() { reads++; return value },
+    async setStringAsync(next: string) { value = next; return true },
+  }
+  t.after(() => delete expoModules.ExpoClipboard)
+  assert.deepEqual(await call('hasText'), [true, 200, 'false'])
+  assert.deepEqual(await call('read'), [false, 404, ''])
+  assert.deepEqual(await call('copy', [42]), [false, 400, ''])
+  assert.deepEqual(await call('copy', ['茶 🍵']), [true, 200, ''])
+  assert.deepEqual(await call('hasText'), [true, 200, 'true'])
+  assert.deepEqual(await call('read', ['unexpected']), [false, 400, ''])
+  assert.equal(reads, 0)
+  assert.deepEqual(await call('read'), [true, 200, '茶 🍵'])
+  assert.equal(reads, 1)
+  expoModules.ExpoClipboard = {
+    async hasStringAsync() { return true },
+    async getStringAsync() { throw new Error('denied') },
+    async setStringAsync() { return false },
+  }
+  assert.deepEqual(await call('read'), [false, 0, 'denied'])
+  assert.deepEqual(await call('copy', ['text']), [false, 0, ''])
+})

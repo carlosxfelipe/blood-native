@@ -1,4 +1,6 @@
 import json
+import os
+import subprocess
 import sys
 import tkinter as tk
 from pathlib import Path
@@ -67,8 +69,51 @@ def enable_drops(root, callback):
 def local_file(path):
     if not isinstance(path, str) or path.replace("\\", "/").startswith("//") or "\0" in path:
         return False
+    try:
+        path.encode("utf-8")
+    except UnicodeEncodeError:
+        return False
     item = Path(path)
     return item.is_absolute() and item.is_file()
+
+
+def reveal_in_explorer(path):
+    import ctypes
+
+    shell = ctypes.windll.shell32
+    ole = ctypes.windll.ole32
+    initialized = ole.CoInitialize(None)
+    try:
+        shell.ILCreateFromPathW.restype = ctypes.c_void_p
+        item = ctypes.c_void_p(shell.ILCreateFromPathW(str(path)))
+        if not item:
+            raise OSError
+        try:
+            if shell.SHOpenFolderAndSelectItems(item, 0, None, 0) < 0:
+                raise OSError
+        finally:
+            shell.ILFree(item)
+    finally:
+        if initialized >= 0:
+            ole.CoUninitialize()
+
+
+def start_reveal(path):
+    if sys.platform == "win32":
+        reveal_in_explorer(path)
+        return None
+    if sys.platform == "darwin":
+        return subprocess.Popen(["/usr/bin/open", "-R", str(path)])
+    env = os.environ.copy()
+    if getattr(sys, "frozen", False):
+        env.pop("LD_LIBRARY_PATH", None)
+        if "LD_LIBRARY_PATH_ORIG" in env:
+            env["LD_LIBRARY_PATH"] = env["LD_LIBRARY_PATH_ORIG"]
+    return subprocess.Popen([
+        "gdbus", "call", "--session", "--timeout", "5", "--dest", "org.freedesktop.FileManager1",
+        "--object-path", "/org/freedesktop/FileManager1", "--method", "org.freedesktop.FileManager1.ShowItems",
+        "['" + path.as_uri() + "']", "''",
+    ], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
 class Window:
@@ -121,6 +166,9 @@ class Window:
         token = next((t for t in self.runtime.dialogs if t != self.drop_token), None)
         if token is not None:
             method, args = self.runtime.dialogs[token]
+            if method == "revealFile":
+                self.reveal(token, args)
+                return
             if method == "dropFiles":
                 self.wait_for_drop(token, args)
                 self.dialog_pending = False
@@ -143,6 +191,35 @@ class Window:
             self.runtime.answer_dialog(token, status, path)
         self.dialog_pending = False
         self.schedule()
+
+    def reveal(self, token, args):
+        def finish(status, text):
+            self.runtime.answer_dialog(token, status, text)
+            self.dialog_pending = False
+            self.schedule()
+
+        try:
+            paths = json.loads(args)
+            if not isinstance(paths, list) or len(paths) != 1 or not local_file(paths[0]):
+                raise ValueError
+            process = start_reveal(Path(paths[0]))
+        except (ValueError, RecursionError):
+            finish(400, "Expected one existing local file")
+            return
+        except OSError:
+            finish(503, "File manager unavailable")
+            return
+
+        def check():
+            code = process.poll() if process is not None else 0
+            if code is None:
+                self.root.after(50, check)
+            elif code == 0:
+                finish(200, paths[0])
+            else:
+                finish(503, "File manager unavailable")
+
+        check()
 
     def wait_for_drop(self, token, args):
         try:
@@ -412,6 +489,9 @@ def smoke(window, title):
         for button, label in [("Open file", "café.txt"), ("Multiple", '["a", "b"]'), ("Save as", "Canceled"), ("Folder", "Notes")]:
             find(tk.Button, button).invoke()
             find(tk.Label, label)
+            if button == "Open file":
+                find(tk.Button, "Show in folder").invoke()
+                find(tk.Label, "Dialog unavailable")
         find(tk.Button, "Drop files").invoke()
         find(tk.Button, "Cancel drop").invoke()
         window.root.update()

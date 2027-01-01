@@ -95,6 +95,27 @@ class Store {
 
 export const store = new Store()
 
+function clipboard(method: 'copy' | 'read' | 'hasText'): Method {
+  return (args, answer) => {
+    if (!Array.isArray(args) || (method === 'copy' ? args.length !== 1 || typeof args[0] !== 'string' : args.length !== 0)) {
+      return answer(false, 400, '')
+    }
+    const board = requireOptionalNativeModule<any>('ExpoClipboard')
+    if (!board) return answer(false, 404, 'Install expo-clipboard and rebuild the app')
+    const failed = (error: unknown) => answer(false, 0, text(error))
+    if (method === 'copy') {
+      board.setStringAsync(args[0], {}).then((ok: boolean) => answer(ok, ok ? 200 : 0, ''), failed)
+      return
+    }
+    board.hasStringAsync().then(async (has: boolean) => {
+      if (method === 'hasText') return answer(true, 200, String(has))
+      if (!has) return answer(false, 404, '')
+      const value = await board.getStringAsync({})
+      answer(true, 200, value)
+    }).catch(failed)
+  }
+}
+
 const builtIn: Record<string, Record<string, Method>> = {
   http: {
     fetch([url, options], answer) {
@@ -144,11 +165,9 @@ const builtIn: Record<string, Record<string, Method>> = {
     },
   },
   clipboard: {
-    copy([value]) {
-      const clipboard = requireOptionalNativeModule<any>('ExpoClipboard')
-      if (clipboard) clipboard.setStringAsync(value, {})
-      else console.warn('Blood Native: copy_text needs expo-clipboard. Add it with: npx expo install expo-clipboard')
-    },
+    copy: clipboard('copy'),
+    read: clipboard('read'),
+    hasText: clipboard('hasText'),
   },
   console: {
     log([line]) {

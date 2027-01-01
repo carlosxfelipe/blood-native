@@ -407,3 +407,29 @@ test('the hidden browser has a minute to start, then the app asks for JavaScript
   await app.until(() => browser.asked, 8000)
   assert.match(String(warn.mock.calls.at(-1)!.arguments[0]), /it did not start/)
 })
+
+test('a ready or closed hidden page releases its startup timer', async (t) => {
+  const later = globalThis.setTimeout
+  const clear = globalThis.clearTimeout
+  const pending = new Set<unknown>()
+  t.mock.method(globalThis, 'setTimeout', (run: () => void, ms = 0, ...args: unknown[]) => {
+    const id = later(run, ms, ...args)
+    if (ms === 60_000) pending.add(id)
+    return id
+  })
+  t.mock.method(globalThis, 'clearTimeout', (id: ReturnType<typeof setTimeout>) => {
+    pending.delete(id)
+    clear(id)
+  })
+  t.after(() => { browser.silent = false })
+  stop()
+  browser.silent = true
+  fake.runnables.main({ rootTag: 1 })
+  assert.equal(pending.size, 1)
+  stop()
+  assert.equal(pending.size, 0)
+  browser.silent = false
+  fake.runnables.main({ rootTag: 1 })
+  await says('count 0')
+  assert.equal(pending.size, 0)
+})

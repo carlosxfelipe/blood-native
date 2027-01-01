@@ -234,3 +234,26 @@ test('Escape goes back, unless it leaves a word that is not confirmed', (t) => {
   escape({})
   assert.equal(backs, 1)
 })
+
+test('browser paste only reads on request and reports denied access', async (t) => {
+  const before = Object.getOwnPropertyDescriptor(navigator, 'clipboard')
+  t.after(() => {
+    if (before) Object.defineProperty(navigator, 'clipboard', before)
+    else Reflect.deleteProperty(navigator, 'clipboard')
+  })
+  let reads = 0
+  const clipboard = {
+    async readText() { if (reads++) throw new Error('denied'); return 'ready' },
+    async writeText() { throw new Error('blocked') },
+  }
+  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: clipboard })
+  const call = (method: string, args = '[]') => new Promise((resolve) =>
+    services.call('clipboard', method, args, (...reply) => resolve(reply)))
+  assert.equal((await call('hasText') as unknown[])[1], 404)
+  assert.deepEqual(await call('read', '{"length":0}'), [false, 400, ''])
+  assert.deepEqual(await call('copy', '{"length":1,"0":"text"}'), [false, 400, ''])
+  assert.equal(reads, 0)
+  assert.deepEqual(await call('read'), [true, 200, 'ready'])
+  assert.deepEqual(await call('read'), [false, 0, 'denied'])
+  assert.deepEqual(await call('copy', '["note"]'), [false, 0, 'blocked'])
+})

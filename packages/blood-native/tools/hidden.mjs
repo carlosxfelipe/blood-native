@@ -2,7 +2,7 @@ import { readFileSync, renameSync, statSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { buildWasm } from './compile.mjs'
+import { buildWasm, replaceFile } from './compile.mjs'
 import { inRepository } from './project.mjs'
 
 const web = fileURLToPath(new URL('../web', import.meta.url))
@@ -27,10 +27,21 @@ export function openHidden(project, buildAgain) {
   }
 
   return {
-    async build() {
+    async build(reuse) {
       if (!on) return 0
-      renameSync(await buildWasm(project, `hidden.${process.pid}.wasm`, ['--dev']), program)
-      return statSync(program).size
+      const compile = () => buildWasm(project, `hidden.${process.pid}.wasm`, ['--dev'])
+      if (!reuse) {
+        renameSync(await compile(), program)
+        return statSync(program).size
+      }
+      let file
+      const bytes = await reuse('wasm', async () => {
+        file = await compile()
+        return readFileSync(file)
+      })
+      if (file) renameSync(file, program)
+      else replaceFile(program, bytes)
+      return bytes.length
     },
     serve(request, response) {
       const send = (type, body, status = 200) => {
