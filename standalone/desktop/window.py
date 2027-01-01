@@ -22,6 +22,21 @@ def color(value, fallback):
     )
 
 
+def dialog_text(text):
+    if not isinstance(text, str) or not text.strip() or "\0" in text:
+        raise ValueError
+    text.encode()
+    return text
+
+
+def extensions(values):
+    if not isinstance(values, list) or not values:
+        raise ValueError
+    if not all(isinstance(ext, str) and ext.isascii() and ext.isalnum() for ext in values):
+        raise ValueError
+    return values
+
+
 def dialog_options(method, args):
     values = json.loads(args)
     if values == []:
@@ -29,28 +44,45 @@ def dialog_options(method, args):
     if not isinstance(values, list) or len(values) != 1 or not isinstance(values[0], dict):
         raise ValueError
     fields = values[0]
-    if fields.keys() - {"title", "name", "extensions"}:
+    if fields.keys() - {"title", "name", "extensions", "filters", "initialDirectory"}:
         raise ValueError
     options = {}
     for key, option in (("title", "title"), ("name", "initialfile")):
         if key not in fields:
             continue
-        text = fields[key]
-        if not isinstance(text, str) or not text.strip() or "\0" in text:
-            raise ValueError
-        text.encode()
+        text = dialog_text(fields[key])
         if key == "name" and (method != "saveFile" or text in (".", "..") or any(c in text for c in "/\\:")):
             raise ValueError
         options[option] = text
-    if "extensions" in fields:
-        extensions = fields["extensions"]
-        if method == "chooseFolder" or not isinstance(extensions, list) or not extensions:
+    if "initialDirectory" in fields:
+        folder = dialog_text(fields["initialDirectory"])
+        path = Path(folder)
+        if folder.replace("\\", "/").startswith("//") or not path.is_absolute() or not path.is_dir():
             raise ValueError
-        if not all(isinstance(ext, str) and ext.isascii() and ext.isalnum() for ext in extensions):
+        options["initialdir"] = folder
+    if "extensions" in fields or "filters" in fields:
+        if method == "chooseFolder":
             raise ValueError
-        options["filetypes"] = [(ext.upper(), "*." + ext) for ext in extensions]
+        if "extensions" in fields:
+            if "filters" in fields:
+                raise ValueError
+            types = extensions(fields["extensions"])
+            options["filetypes"] = [(ext.upper(), "*." + ext) for ext in types]
+            first = types[0]
+        else:
+            filters = fields["filters"]
+            if not isinstance(filters, list) or not filters:
+                raise ValueError
+            groups = []
+            for group in filters:
+                if not isinstance(group, dict) or group.keys() != {"label", "extensions"}:
+                    raise ValueError
+                types = extensions(group["extensions"])
+                groups.append((dialog_text(group["label"]), tuple("*." + ext for ext in types)))
+            options["filetypes"] = groups
+            first = filters[0]["extensions"][0]
         if method == "saveFile":
-            options["defaultextension"] = "." + extensions[0]
+            options["defaultextension"] = "." + first
     return options
 
 
@@ -176,7 +208,7 @@ class Window:
                 return
             try:
                 arguments = dialog_options(method, args)
-            except (ValueError, RecursionError):
+            except (OSError, ValueError, RecursionError):
                 arguments = None
             if method not in ("openFile", "openFiles", "saveFile", "chooseFolder"):
                 status, path = 404, "Unknown desktop dialog"
@@ -481,6 +513,10 @@ def smoke(window, title):
             expected, path = next(choices)
             if method != expected:
                 raise RuntimeError("Wrong dialog")
+            if method == "saveFile" and options != {
+                "initialfile": "notes.md", "defaultextension": ".md", "filetypes": [("Notes", ("*.md", "*.txt"))]
+            }:
+                raise RuntimeError("Missing save options")
             return path
 
         window.choose_path = select

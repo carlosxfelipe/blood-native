@@ -34,7 +34,11 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: native.Cmds<Msg>) {
 
 pub fn draw(s: State, mut v: native.View<Msg>) {
     if !s.choosing.is_empty() {
-        let args = if s.choosing == "revealFile" { "[${std.json.encode(s.result)}]" } else { "[]" }
+        let args = if s.choosing == "revealFile" {
+            "[${std.json.encode(s.result)}]"
+        } else if s.choosing == "saveFile" {
+            "[{\"name\":\"notes.md\",\"filters\":[{\"label\":\"Notes\",\"extensions\":[\"md\",\"txt\"]}]}]"
+        } else { "[]" }
         v.call("path", "desktop", s.choosing, args) { move reply => .Chosen(reply.ok, reply.body.clone()) }
     }
     v.col("screen", native.Style { flex: 1.0, padding_x: 48.0, justify: .Center, gap: 18.0 }) { v =>

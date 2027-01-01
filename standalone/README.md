@@ -122,7 +122,17 @@ Compare two builds of the same app and target. Save the previous artifact before
 plasma size .build/android/Tour.apk --baseline previous.apk --max-growth-bytes 0
 ```
 
-This fails if the APK grew. Use two `.app` folders for iOS. With `--json`, `comparison.bytes` and `comparison.percent` give the signed change against the baseline. The five largest changes in `comparison.files` are unpacked bytes, including added and removed files. APK compression and signing can change the total independently. If you set both budgets, the stricter limit applies.
+This fails if the APK grew. Use two `.app` folders for iOS. With `--json`, `comparison.bytes` and `comparison.percent` give the signed change against the baseline. The five largest changes in `comparison.files` are unpacked bytes, including added and removed files. APK compression and signing can change the total independently.
+
+To allow growth of up to 1.25% while keeping an absolute ceiling, run
+
+```sh
+plasma size .build/android/Tour.apk --baseline previous.apk --max-growth-percent 1.25 --max-bytes 300000 --json
+```
+
+Use up to two decimal places. The smallest applicable ceiling wins. Plasma rounds the allowed growth down to whole bytes before comparing sizes. The JSON report includes `budget.limitBytes` and `budget.remainingBytes` even on failure. A negative remaining count shows the overrun.
+
+For APKs, `apk.payloadBytes` counts compressed file data, including any signature files. `apk.overheadBytes` counts the rest, including ZIP headers, padding and the APK signing block. `comparison.apk` reports the signed change in both values.
 
 For a local browser preview run `plasma preview firstapp` or specify a port with `plasma preview firstapp 4894`. This uses Node and the Blood web toolchain. Check platform services and permissions in the native app.
 
