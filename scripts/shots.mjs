@@ -1,3 +1,4 @@
+import { horizontalOverflow } from './shot-layout.mjs'
 import { gallery } from './shot-gallery.mjs'
 import { chromium } from 'playwright-core'
 import { mkdir, mkdtemp, readdir, rm } from 'node:fs/promises'
@@ -11,6 +12,7 @@ const { values, positionals: args } = parseArgs({
   allowPositionals: true,
   options: {
     'round-trip': { type: 'boolean' },
+    'check-layout': { type: 'boolean' },
     gallery: { type: 'boolean' },
     landscape: { type: 'boolean' },
     store: { type: 'boolean' },
@@ -28,6 +30,7 @@ const sizes = values.store
   : [[320, 568, 1], [393, 852, 1], [430, 932, 1]]
 if (values.landscape) sizes.push(...sizes.map(([width, height, scale]) => [height, width, scale]))
 const captures = []
+const failures = []
 let browser
 try {
   await exportWeb(openProject(resolve(folder)), root)
@@ -75,6 +78,12 @@ try {
           if (!changed) throw Error('No visual change in ' + path)
           if (!image.equals(initial)) throw Error('The screen did not return to its first frame in ' + path)
         }
+        if (values['check-layout']) {
+          const issues = await page.locator('#app').evaluate(horizontalOverflow)
+          for (const { label, available, required } of issues) {
+            failures.push(file + ' · ' + label + ' needs ' + required + 'px, has ' + available + 'px')
+          }
+        }
         captures.push({ file, width, height, scale, locale, colorScheme, step })
         console.log(path)
       }
@@ -82,6 +91,7 @@ try {
     }
   }
   if (values.gallery) await gallery(output, captures, taps)
+  if (failures.length) throw Error('Horizontal overflow in preview\n' + failures.join('\n'))
 } finally {
   await browser?.close()
   await rm(root, { recursive: true, force: true })

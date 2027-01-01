@@ -24,7 +24,7 @@ function describe(project) {
   return { name: readFileSync(join(project.root, 'plasma.name'), 'utf8').trim() }
 }
 
-export function inside(root, target) {
+function inside(root, target) {
   if (typeof target !== 'string' || isAbsolute(target)) return null
   try {
     const base = realpathSync(root)
@@ -37,8 +37,15 @@ export function inside(root, target) {
   }
 }
 
+export function entryFile(root, name) {
+  if (name === 'blood-native/entry' || typeof name !== 'string' || !name || isAbsolute(name)) return null
+  const entry = inside(root, name)
+  if (entry || extname(name)) return entry
+  return inside(root, name + '.js') ?? inside(root, join(name, 'index.js'))
+}
+
 function ownModules(project) {
-  const file = inside(project.root, describe(project).main ?? 'index.js')
+  const file = entryFile(project.root, describe(project).main ?? 'index.js')
   return file ? readFileSync(file, 'utf8').replace(/(['"])blood-native(\/entry)?\1/g, "'./runtime.js'") : null
 }
 

@@ -38,11 +38,12 @@ function method(module, entry, names) {
   if (!Array.isArray(args)) throw new Error('"args" must be an array of Blood types')
   args.forEach(checkType)
   const action = type === 'void' && !listen
-  if (!action) checkType(type)
+  const item = typeof type === 'string' && /^Vec<([A-Z][A-Za-z0-9_]*)>$/.exec(type)
+  if (!action) checkType(item ? item[1] : type)
   const result = name.split('_').map((part) => part[0].toUpperCase() + part.slice(1)).join('') + 'Result'
   if (names.has(result)) throw new Error(`Duplicate binding type: ${result}`)
   names.add(result)
-  const types = new Set([...args, type])
+  const types = new Set([...args, item ? item[1] : type])
   let generic = 'Msg'
   for (let i = 1; types.has(generic); i++) generic = 'Msg' + i
   const params = args.map((arg, i) => `, arg${i}: ${arg}`).join('')

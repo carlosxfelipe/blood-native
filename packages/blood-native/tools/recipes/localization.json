@@ -1,0 +1,7 @@
+{
+  "module": "ExpoLocalization",
+  "bindings": [
+    {"method": "getLocales", "as": "device_locales", "returns": "Vec<DeviceLocale>"},
+    {"method": "getCalendars", "as": "device_calendars", "returns": "Vec<DeviceCalendar>"}
+  ]
+}

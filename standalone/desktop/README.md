@@ -46,3 +46,7 @@ Run `python standalone/desktop/check.py` after installing the packager. On headl
 This preview supports rows, columns, labels, buttons, single-line fields and switches. It uses Tk layout and the iOS compatibility value for `v.env.platform`. Avoid branches that assume UIKit is available. Scrolling, animation, gestures, other native service calls and full mobile style parity are outside the preview.
 
 For multiple files call `v.call("paths", "desktop", "openFiles", "[]")`. Decode the successful body as a JSON array of paths. Cancel returns `[]`. The picker only returns names.
+
+### Customize the system picker
+
+Keep `[]` for the default dialog or pass a single options object inside the argument array. For example, pass `[{"title":"Export notes","name":"notes.txt","extensions":["txt","md"]}]` to `saveFile`. The first extension is the default for saving. Use plain extensions without a dot or wildcard. Only `saveFile` takes a suggested file name. The two open dialogs also accept extension filters. A folder picker accepts just a title. Unsupported options return status 400 before a picker opens.

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
@@ -212,4 +212,28 @@ test('a JPEG launcher follows the copy', async (t) => {
   createApp(folder, { install: false, say: () => {}, source })
   const icon = JSON.parse(readFileSync(join(folder, 'app.json'), 'utf8')).expo.icon
   assert.equal(readFileSync(join(folder, icon), 'utf8'), 'jpeg')
+})
+
+test('copy refuses to silently drop an entry outside the app', (t) => {
+  const root = app(t)
+  writeFileSync(join(root, '../shared.js'), 'export const theme = "blue"')
+  writeFileSync(join(root, 'package.json'), JSON.stringify({ main: '../shared.js' }))
+  assert.throws(() => packSource(openProject(root)), /entry inside the app/)
+  const alias = join(scratch(t), 'alias')
+  symlinkSync(root, alias, process.platform === 'win32' ? 'junction' : 'dir')
+  assert.throws(() => packSource(openProject(alias)), /entry inside the app/)
+})
+
+test('copy resolves extensionless JavaScript and distinguishes the framework entry', (t) => {
+  const root = app(t)
+  const bundle = (main: string) => {
+    writeFileSync(join(root, 'package.json'), JSON.stringify({ main }))
+    return JSON.parse(packSource(openProject(root))).files
+  }
+  writeFileSync(join(root, '../shared.js'), 'outside')
+  writeFileSync(join(root, 'start.js'), 'inside')
+  assert.throws(() => bundle('../shared'), /entry inside/)
+  assert.throws(() => bundle('./missing'), /entry inside/)
+  assert.equal(Buffer.from(bundle('./start')['index.js'], 'base64').toString(), 'inside')
+  assert.equal(bundle('blood-native/entry')['index.js'], undefined)
 })

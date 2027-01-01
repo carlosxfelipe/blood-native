@@ -12,6 +12,7 @@ In CI, run `npx blood-native expo-audit --check camera network` with the recipes
 
 | Recipe | Supported operations |
 | --- | --- |
+| localization | Ordered language tags and calendar, time zone and 24-hour clock preferences |
 | battery, network | Battery level and connectivity, with change events |
 | accelerometer, gyroscope, magnetometer, barometer | Availability and readings while subscribed |
 | clipboard | Whether text or an image is available |
@@ -40,7 +41,9 @@ In CI, run `npx blood-native expo-audit --check camera network` with the recipes
 | orientation-lock | Apply an Expo orientation lock by its numeric value |
 | review-prompt | Ask the store to show its review prompt |
 
-A capability check never grants permission. Test the actual interaction on a device. The compiler test generates all 40 recipes together. It does not exercise every native package on a phone.
+Run `npx blood-native add localization` to install `expo-localization`. Call `device_locales` to get a `Vec<DeviceLocale>` in preference order. Each record has a `languageTag` such as `tr-TR`. Call `device_calendars` for a `Vec<DeviceCalendar>` with `calendar`, `timeZone` and `uses24hourClock`. Check for an empty list before reading the first preference. Use a new call key to refresh settings after returning to the app. Your app supplies the translations.
+
+A capability check never grants permission. Test the actual interaction on a device. The compiler test generates all 41 recipes together. It does not exercise every native package on a phone.
 
 ## Media and screen capture
 
@@ -166,6 +169,6 @@ The generated `BatteryLevelResult` and `BatteryChangesResult` each have four cas
 | `.Failed(reason)` | The host reported another failure. Avoid displaying sensitive details. |
 | `.Invalid` | An otherwise successful response could not be decoded. |
 
-Supported types are `bool`, `i32`, `u32`, `f64`, `str` and named records deriving `Eq` and `std.Json`. For methods that return no value, use `"returns": "void"`. The success case is `.Ok` with no payload. Events still require a value type. Arguments use JSON encoding. The existing host sends strings as raw text and other values as JSON. A `str` return therefore accepts any successful body as text. Use a record when the distinction matters. Keep using `v.call` for other shapes and `cmds.call` for commands that need no answer.
+Supported types are `bool`, `i32`, `u32`, `f64`, `str` and named records deriving `Eq` and `std.Json`. Results also accept one list of named records such as `Vec<DeviceLocale>`. For methods that return no value, use `"returns": "void"`. The success case is `.Ok` with no payload. Events still require a value type. Arguments use JSON encoding. The existing host sends strings as raw text and other values as JSON. A `str` return therefore accepts any successful body as text. Use a record when the distinction matters. Keep using `v.call` for other shapes and `cmds.call` for commands that need no answer.
 
 Removing a task ignores its late answers and removes an event listener. A native promise already running may finish. Grant permissions through the module’s own API, and handle denial in the app.

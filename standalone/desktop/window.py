@@ -20,6 +20,38 @@ def color(value, fallback):
     )
 
 
+def dialog_options(method, args):
+    values = json.loads(args)
+    if values == []:
+        return {}
+    if not isinstance(values, list) or len(values) != 1 or not isinstance(values[0], dict):
+        raise ValueError
+    fields = values[0]
+    if fields.keys() - {"title", "name", "extensions"}:
+        raise ValueError
+    options = {}
+    for key, option in (("title", "title"), ("name", "initialfile")):
+        if key not in fields:
+            continue
+        text = fields[key]
+        if not isinstance(text, str) or not text.strip() or "\0" in text:
+            raise ValueError
+        text.encode()
+        if key == "name" and (method != "saveFile" or text in (".", "..") or any(c in text for c in "/\\:")):
+            raise ValueError
+        options[option] = text
+    if "extensions" in fields:
+        extensions = fields["extensions"]
+        if method == "chooseFolder" or not isinstance(extensions, list) or not extensions:
+            raise ValueError
+        if not all(isinstance(ext, str) and ext.isascii() and ext.isalnum() for ext in extensions):
+            raise ValueError
+        options["filetypes"] = [(ext.upper(), "*." + ext) for ext in extensions]
+        if method == "saveFile":
+            options["defaultextension"] = "." + extensions[0]
+    return options
+
+
 class Window:
     def __init__(self, root, runtime):
         self.root = root
@@ -51,14 +83,14 @@ class Window:
         self.runtime.step(pack(4, token))
         self.schedule()
 
-    def choose_path(self, method):
+    def choose_path(self, method, **options):
         picker = {
             "openFile": filedialog.askopenfilename,
             "openFiles": filedialog.askopenfilenames,
             "saveFile": filedialog.asksaveasfilename,
             "chooseFolder": filedialog.askdirectory,
         }[method]
-        selection = picker(parent=self.root)
+        selection = picker(parent=self.root, **options)
         if method == "openFiles":
             paths = self.root.tk.splitlist(selection) if isinstance(selection, str) else selection
             return json.dumps(list(paths or ()), ensure_ascii=False)
@@ -69,16 +101,16 @@ class Window:
             token = next(iter(self.runtime.dialogs))
             method, args = self.runtime.dialogs[token]
             try:
-                arguments = json.loads(args)
+                arguments = dialog_options(method, args)
             except (ValueError, RecursionError):
                 arguments = None
             if method not in ("openFile", "openFiles", "saveFile", "chooseFolder"):
                 status, path = 404, "Unknown desktop dialog"
-            elif arguments != []:
-                status, path = 400, "Expected no arguments"
+            elif arguments is None:
+                status, path = 400, "Invalid dialog options"
             else:
                 try:
-                    status, path = 200, self.choose_path(method) or ""
+                    status, path = 200, self.choose_path(method, **arguments) or ""
                     path.encode()
                 except (tk.TclError, OSError, UnicodeError):
                     status, path = 500, "Dialog unavailable"
@@ -301,7 +333,7 @@ def smoke(window, title):
     if title.lower() == "form":
         choices = iter([("openFile", "café.txt"), ("openFiles", '["a", "b"]'), ("saveFile", ""), ("chooseFolder", "Notes")])
 
-        def select(method):
+        def select(method, **options):
             expected, path = next(choices)
             if method != expected:
                 raise RuntimeError("Wrong dialog")
