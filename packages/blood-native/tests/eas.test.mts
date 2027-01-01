@@ -103,7 +103,9 @@ test('EAS check rejects invalid inheritance, malformed profiles and absent hooks
     assert.match(result.stderr, /eas.json/)
   }
   writeFileSync(config, '{"private":"private-value"')
-  assert.doesNotMatch(run('--check').stderr, /private-value/)
+  const invalid = run('--check')
+  assert.equal(invalid.status, 1)
+  assert.doesNotMatch(invalid.stderr, /private-value/)
   writeFileSync(config, JSON.stringify({ build: { a: { env: { BLOOD_ENGINE: 'native' } } } }))
   writeFileSync(file, JSON.stringify(app))
   assert.match(run('--check').stderr, /eas-build-post-install/)
@@ -124,5 +126,17 @@ test('EAS resolves up to five profiles and applies inherited platform overrides 
   assert.match(result.stdout, /Custom eas-build-post-install/)
   assert.match(run('--check', '--profile', 'f').stderr, /five profiles/)
   writeFileSync(config, JSON.stringify({ build: { bad: { extends: { env: { KEY: 'private-value' } } } } }))
-  assert.doesNotMatch(run('--check').stderr, /private-value/)
+  const invalid = run('--check')
+  assert.equal(invalid.status, 1)
+  assert.doesNotMatch(invalid.stderr, /private-value/)
+})
+
+test('EAS accepts JSON5 profiles without rewriting them', (t) => {
+  const { run, config } = example(t)
+  assert.equal(run('--apply').status, 0)
+  const source = "{ build: { /* preview */ app: { env: { BLOOD_ENGINE: 'native', }, }, }, }"
+  writeFileSync(config, source)
+  const result = run('--check')
+  assert.equal(result.status, 0, result.stderr)
+  assert.equal(readFileSync(config, 'utf8'), source)
 })

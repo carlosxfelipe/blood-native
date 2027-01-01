@@ -38,7 +38,8 @@
     "./package.json": "./package.json"
   },
   "dependencies": {
-    "binaryen": "134.0.0"
+    "binaryen": "134.0.0",
+    "json5": "2.2.3"
   },
   "peerDependencies": {
     "expo": "*",

@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { lstatSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import JSON5 from 'json5'
 import { openProject } from './project.mjs'
 import { bloodVersion, findBlood, TESTED_BLOOD } from './toolchain.mjs'
 
@@ -81,7 +82,11 @@ export function checkEas(root, profile, say) {
   try {
     build = JSON.parse(source)?.build
   } catch {
-    throw new Error('Expected valid JSON in eas.json')
+    try {
+      build = JSON5.parse(source)?.build
+    } catch {
+      throw new Error('Expected valid JSON or JSON5 in eas.json')
+    }
   }
   if (!record(build) || !Object.keys(build).length) throw new Error('Expected build profiles in eas.json')
   if (typeof existing !== 'string' || !existing.trim()) throw new Error('Missing eas-build-post-install in package.json. Add ' + hook)
