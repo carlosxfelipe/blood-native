@@ -31,3 +31,31 @@ with tempfile.TemporaryDirectory() as tmp:
     for invalid in ('{', '[]', '{"dependencies":[]}'):
         manifest.write_text(invalid)
         assert subprocess.run(command, capture_output=True).returncode == 2
+    manifest.write_text(json.dumps({'dependencies': {key: '*' for key in (
+        'expo-sensors', 'expo-camera', 'expo-sqlite', 'expo-widgets', 'expo-unknown')}}))
+    profile = Path(tmp) / 'target profile.json'
+    compare = [*command, '--profile', profile]
+    assert subprocess.run(compare, capture_output=True).returncode == 2
+    profile.write_text('{"kits":[],"permissions":{"motion":"Only for a game"}}')
+    before = profile.read_bytes()
+    result = subprocess.check_output(compare)
+    assert json.loads(result)['profile'] == {
+        'missingKits': ['camera', 'database'],
+        'undeclaredPermissions': ['camera', 'microphone'],
+        'widgetDisabled': True,
+    }
+    assert b'Only for a game' not in result and profile.read_bytes() == before
+    summary = [plasma, 'expo', tmp, '--profile', profile]
+    lines = subprocess.check_output(summary, text=True).splitlines()
+    assert 'Suggested kits absent from profile: camera, database' in lines
+    assert 'Undeclared permissions to review: camera, microphone' in lines
+    warning = 'Review expo-widgets usage. The target widget is disabled.'
+    assert warning in lines
+    profile.write_text(json.dumps({'permissions': dict.fromkeys(['motion', 'camera', 'microphone'], 'Needed'), 'widget': True}))
+    assert json.loads(subprocess.check_output(compare))['profile'] == {
+        'missingKits': [], 'undeclaredPermissions': [], 'widgetDisabled': False,
+    }
+    assert warning not in subprocess.check_output(summary, text=True)
+    profile.write_text('{"kits":["unknown"]}')
+    assert subprocess.run(compare, capture_output=True).returncode == 2
+    assert 'profile' not in json.loads(subprocess.check_output(command))

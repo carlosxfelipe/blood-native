@@ -1,4 +1,7 @@
 import argparse
+from concurrent.futures import ThreadPoolExecutor
+import json
+import os
 from pathlib import Path
 import subprocess
 import time
@@ -35,23 +38,55 @@ def watch(app, run, pause=time.sleep):
             run()
 
 
+def commands(app, platform, ios_device=None, android_device=None):
+    plasma = Path(__file__).with_name('plasma')
+    targets = {'ios': ios_device, 'android': android_device or os.environ.get('ANDROID_SERIAL')}
+    batch = []
+    for name, device in targets.items():
+        if platform not in ('both', name):
+            continue
+        if not device:
+            devices = json.loads(subprocess.check_output([plasma, 'devices', name, '--json']))
+            if len(devices) != 1:
+                raise ValueError(f'Expected one {name} target. Run plasma devices {name} and choose an ID.')
+            device = devices[0]['id']
+        batch.append([plasma, 'run', name, app, device])
+    return batch
+
+
+def rebuild(batch):
+    with ThreadPoolExecutor(max_workers=len(batch)) as pool:
+        results = pool.map(subprocess.run, batch)
+        return [command[2] for command, result in zip(batch, results) if result.returncode]
+
+
 def main():
     parser = argparse.ArgumentParser(prog='plasma watch')
-    parser.add_argument('platform', choices=['ios', 'android'])
+    parser.add_argument('platform', choices=['ios', 'android', 'both'])
     parser.add_argument('app', type=Path)
     parser.add_argument('device', nargs='?')
+    parser.add_argument('--ios-device')
+    parser.add_argument('--android-device')
     args = parser.parse_args()
+    if args.platform == 'both':
+        if args.device:
+            parser.error('Use --ios-device and --android-device with both')
+    elif args.ios_device or args.android_device:
+        parser.error('Give the device ID after the app directory for a single platform')
     app = args.app.resolve()
     if not (app / 'src/package.blood').is_file():
         parser.error(f'Missing {app}/src/package.blood')
-    command = [Path(__file__).with_name('plasma'), 'run', args.platform, app]
-    if args.device:
-        command.append(args.device)
+    try:
+        batch = commands(app, args.platform, args.ios_device or args.device, args.android_device or args.device)
+    except (ValueError, subprocess.CalledProcessError) as error:
+        parser.error(str(error))
+    for command in batch:
+        print(f'Watching {command[2]} on {command[-1]}', flush=True)
 
     def build():
-        result = subprocess.run(command)
-        if result.returncode:
-            print('Build or launch failed. Save to retry.', flush=True)
+        failed = rebuild(batch)
+        if failed:
+            print(f'Build or launch failed on {", ".join(failed)}. Save to retry.', flush=True)
         else:
             print('Watching for changes. Press Ctrl+C to stop.', flush=True)
 

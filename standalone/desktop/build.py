@@ -10,10 +10,16 @@ from pathlib import Path
 root = Path(__file__).resolve().parents[2]
 parser = argparse.ArgumentParser(description="Run a Blood app in a desktop window")
 parser.add_argument("app", type=Path)
+parser.add_argument("--app-id", help="Stable desktop identifier, for example org.example.Notes")
 mode = parser.add_mutually_exclusive_group()
 mode.add_argument("--smoke", action="store_true")
 mode.add_argument("--bundle", type=Path, metavar="OUTPUT")
 args = parser.parse_args()
+if args.app_id is not None and (
+    len(args.app_id) > 128
+    or not re.fullmatch(r"[A-Za-z][A-Za-z0-9-]*(?:\.[A-Za-z][A-Za-z0-9-]*)+", args.app_id)
+):
+    parser.error("expected a reverse DNS app ID of at most 128 characters, such as org.example.Notes")
 if importlib.util.find_spec("_tkinter") is None:
     parser.error("Install Python with Tk support (see standalone/desktop/README.md)")
 if not shutil.which("blood"):
@@ -49,6 +55,13 @@ with tempfile.TemporaryDirectory(dir=out) as tmp:
     )
     if build.returncode:
         sys.exit(build.returncode)
+    identity = []
+    if args.app_id:
+        app_file = project / "desktop-id.txt"
+        app_file.write_text(args.app_id, encoding="ascii")
+        identity = ["--add-data", str(app_file) + ":."]
+        if sys.platform == "darwin":
+            identity += ["--osx-bundle-identifier", args.app_id]
     if args.bundle:
         if importlib.util.find_spec("PyInstaller") is None:
             parser.error("Install PyInstaller 6.22.3 to bundle an app")
@@ -69,6 +82,7 @@ with tempfile.TemporaryDirectory(dir=out) as tmp:
                 "PyInstaller",
                 "--windowed",
                 "--onedir",
+                *identity,
                 *(["--strip"] if sys.platform == "linux" else []),
                 "--name",
                 program,

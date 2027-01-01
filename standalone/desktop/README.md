@@ -13,6 +13,19 @@ python standalone/desktop/build.py standalone/desktop/form
 
 Use python3 if needed. With Bash you can also run `standalone/plasma desktop examples/counter`. Close the first window before starting the next app.
 
+## Give the app a stable identity
+
+Pass the same `--app-id` on each run or build. Use a reverse DNS name up to 128 ASCII characters long. Each part starts with a letter and can contain letters, digits and hyphens. Omitting the flag keeps the host defaults.
+
+```sh
+python standalone/desktop/build.py examples/counter --app-id org.example.Counter --smoke
+python standalone/desktop/build.py examples/counter --app-id org.example.Counter --bundle dist/Counter.app
+```
+
+- macOS bundles use this value as `CFBundleIdentifier`. Running from source keeps Python’s process identity.
+- Windows sets the process AppUserModelID before opening a window. Use the same ID for a pinned shortcut.
+- Linux sets the Tk window class on X11 and XWayland. Copy the `StartupWMClass` line printed by the source smoke test into the `[Desktop Entry]` section of your launcher. Tk can change the capitalization. The build leaves launcher and icon installation to you.
+
 ## Change the window title or size
 
 Form adds “Notifications paused” to the native title bar when you toggle the switch. Turning the switch off restores the launch title. The window manager keeps its own controls.

@@ -687,13 +687,29 @@ def main():
         title = Path(sys.executable).stem
     else:
         library, title = sys.argv[1:3]
-    root = tk.Tk()
+    app_file = Path(library).with_name("desktop-id.txt")
+    app_id = app_file.read_text(encoding="ascii") if app_file.is_file() else None
+    if app_id and sys.platform == "win32":
+        import ctypes
+
+        result = ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(app_id)
+        if result != 0:
+            raise OSError(f"Cannot set desktop app ID: {result}")
+    root = tk.Tk(className=app_id) if app_id and sys.platform.startswith("linux") else tk.Tk()
     root.title(title)
     root.configure(bg="#fafafa")
     runtime = Runtime(library)
     try:
         window = Window(root, runtime)
         if "--smoke" in sys.argv:
+            if "--expect-app-id" in sys.argv:
+                pos = sys.argv.index("--expect-app-id") + 1
+                if sys.argv[pos:pos + 1] != [app_id]:
+                    raise RuntimeError("Desktop app ID missing from bundle")
+            if app_id and sys.platform.startswith("linux"):
+                if root.winfo_class().lower() != app_id.lower():
+                    raise RuntimeError("Unexpected desktop window class")
+                print("StartupWMClass=" + root.winfo_class())
             smoke(window, title)
         else:
             root.mainloop()

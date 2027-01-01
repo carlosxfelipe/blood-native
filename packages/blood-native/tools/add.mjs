@@ -6,6 +6,11 @@ import { generateModule, sameSource } from './module.mjs'
 import { openProject } from './project.mjs'
 
 const recipes = new Map([
+  ['updates', [
+    'expo-updates',
+    'ExpoUpdateCheck { pub isAvailable: bool, pub isRollBackToEmbedded: bool }',
+    'ExpoUpdateFetch { pub isNew: bool, pub isRollBackToEmbedded: bool }',
+  ]],
   ['battery', ['expo-battery', 'BatteryReading { pub batteryLevel: f64 }', 'ChargingReading { pub batteryState: u32 }', 'PowerModeReading { pub lowPowerMode: bool }']],
   ['localization', [
     'expo-localization',

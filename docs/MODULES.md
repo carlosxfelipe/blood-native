@@ -12,6 +12,7 @@ In CI, run `npx blood-native expo-audit --check camera network` with the recipes
 
 | Recipe | Supported operations |
 | --- | --- |
+| updates | Check for an Expo update, download it and detect a rollback to the embedded version |
 | localization | Ordered language tags and calendar, time zone and 24-hour clock preferences |
 | battery, network | Battery level and connectivity, with change events |
 | accelerometer, gyroscope, magnetometer, barometer | Availability and readings while subscribed |
@@ -41,9 +42,13 @@ In CI, run `npx blood-native expo-audit --check camera network` with the recipes
 | orientation-lock | Apply an Expo orientation lock by its numeric value |
 | review-prompt | Ask the store to show its review prompt |
 
+Run `npx blood-native add updates` in an app configured for [Expo Updates](https://docs.expo.dev/versions/latest/sdk/updates/). Use a release build with a compatible runtime version. Call `check_for_update` once when the user checks for updates. If `isAvailable` is true, offer to download with `fetch_update` under a separate key. The fetch result’s `isNew` flag tells you whether a new update was downloaded. Both results use `isRollBackToEmbedded` for a rollback directive. Handle a missing module or failed request and remove each call after its reply.
+
+The recipe leaves activation to the next app launch. Compiled Blood code still requires a new native build. The tests simulate replies from both platforms. Test delivery with your own update channel before release.
+
 Run `npx blood-native add localization` to install `expo-localization`. Call `device_locales` to get a `Vec<DeviceLocale>` in preference order. Each record has a `languageTag` such as `tr-TR`. Call `device_calendars` for a `Vec<DeviceCalendar>` with `calendar`, `timeZone` and `uses24hourClock`. Check for an empty list before reading the first preference. Use a new call key to refresh settings after returning to the app. Your app supplies the translations.
 
-A capability check never grants permission. Test the actual interaction on a device. The compiler test generates all 41 recipes together. It does not exercise every native package on a phone.
+A capability check never grants permission. Test the actual interaction on a device. The compiler test generates every recipe together. It does not exercise every native package on a phone.
 
 ## Media and screen capture
 
