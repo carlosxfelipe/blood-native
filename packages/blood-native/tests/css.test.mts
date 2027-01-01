@@ -48,3 +48,16 @@ test('only a text that asks for it can be selected', () => {
   assert.deepEqual(css({ selectable: null }, true), {})
   assert.deepEqual(css({ selectable: true }, false), {})
 })
+
+test('flex grows, shrinks and starts as on a phone', () => {
+  const flexed = (flex: number, grow: string, shrink: string, basis: string, own = {}) => {
+    const expected = { flexGrow: grow, flexShrink: shrink, flexBasis: basis }
+    assert.deepEqual(css({ flex, ...own }, true), expected)
+    assert.deepEqual(css({ ...own, flex }, true), expected)
+  }
+  flexed(1, '1', '1', '0%')
+  flexed(0, '0', '0', 'auto')
+  flexed(-1, '0', '1', 'auto')
+  flexed(1, '1', '0', '300px', { flexBasis: 300 })
+  flexed(0, '1', '1', '120px', { flexGrow: 1, flexShrink: 1, flexBasis: 120 })
+})
