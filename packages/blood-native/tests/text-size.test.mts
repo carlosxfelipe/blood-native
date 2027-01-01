@@ -103,6 +103,12 @@ test('text and fields without a size of their own grow too', () => {
   assert.deepEqual(sizes, Array(2).fill('calc(14px * var(--text, 1))'))
 })
 
+test('text with flex gets narrower than its longest word, as on a phone', () => {
+  const styles = readFileSync(new URL('../web/page.html', import.meta.url), 'utf8')
+  const rule = styles.split('\n').find((line) => line.startsWith('.bn-text {'))!
+  assert.match(rule, / min-width: 0; /)
+})
+
 test('the inspector offers three sizes and marks the chosen one', (t) => {
   page(t)
   const chosen: number[] = []
