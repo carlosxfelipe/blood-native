@@ -575,8 +575,9 @@ def smoke(window, title):
             expected, path = next(choices)
             if method != expected:
                 raise RuntimeError("Wrong dialog")
+            patterns = ("*.[mM][dD]", "*.[tT][xX][tT]") if sys.platform.startswith("linux") else ("*.md", "*.txt")
             if method == "saveFile" and options != {
-                "initialfile": "notes.md", "defaultextension": ".md", "filetypes": [("Notes", ("*.md", "*.txt"))]
+                "initialfile": "notes.md", "defaultextension": ".md", "filetypes": [("Notes", patterns)]
             }:
                 raise RuntimeError("Missing save options")
             return path
