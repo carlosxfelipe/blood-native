@@ -241,3 +241,76 @@ test('link checks report availability without opening anything and settings requ
   assert.equal(settings.mock.callCount(), 1)
   assert.equal(launch.mock.callCount(), 0)
 })
+
+test('Expo Updates needs a matching explicit activation after each successful fetch', async t => {
+  const services = new Services()
+  const call = (method: string, args: unknown[] = []) => new Promise<unknown[]>((resolve) =>
+    services.call('ExpoUpdates', method, JSON.stringify(args), (...reply) => resolve(reply)))
+  assert.equal((await call('getUpdateStatus'))[1], 404)
+  const reloads: unknown[] = []
+  let result = { isNew: true, isRollBackToEmbedded: false }
+  const native = {
+    isEnabled: false, runtimeVersion: 'release-1', isEmbeddedLaunch: true,
+    checkForUpdateAsync: async () => ({ isAvailable: true, isRollBackToEmbedded: false }),
+    fetchUpdateAsync: async () => result,
+    reload: async (options: unknown) => { reloads.push(options) },
+  }
+  expoModules.ExpoUpdates = native
+  t.after(() => delete expoModules.ExpoUpdates)
+  const status = async () => JSON.parse((await call('getUpdateStatus'))[2] as string)
+  assert.equal((await status()).enabled, false)
+  assert.equal((await call('fetchUpdateAsync'))[0], false)
+  native.isEnabled = true
+  assert.deepEqual(await status(), { enabled: true, runtimeVersion: 'release-1', embedded: true, pending: false, rollback: false })
+  await call('checkForUpdateAsync')
+  assert.equal((await call('activateUpdate', [false]))[0], false)
+  assert.deepEqual(await call('fetchUpdateAsync'), [true, 200, JSON.stringify(result)])
+  assert.equal((await status()).pending, true)
+  assert.equal((await call('activateUpdate', [true]))[0], false)
+  assert.equal((await call('activateUpdate', ['false']))[1], 400)
+  assert.deepEqual(reloads, [])
+  assert.equal((await call('activateUpdate', [false]))[0], true)
+  assert.equal((await call('activateUpdate', [false]))[0], false)
+  assert.deepEqual(reloads, [null])
+  result = { isNew: false, isRollBackToEmbedded: true }
+  await call('fetchUpdateAsync')
+  assert.equal((await status()).rollback, true)
+  assert.equal((await call('activateUpdate', [false]))[0], false)
+  assert.equal((await call('activateUpdate', [true]))[0], true)
+  assert.deepEqual(reloads, [null, null])
+  await call('fetchUpdateAsync')
+  result = { isNew: false, isRollBackToEmbedded: false }
+  await call('fetchUpdateAsync')
+  assert.equal((await status()).pending, false)
+  assert.equal((await call('activateUpdate', [true]))[0], false)
+  native.fetchUpdateAsync = async () => { throw new Error('offline') }
+  assert.deepEqual(await call('fetchUpdateAsync'), [false, 0, 'offline'])
+  assert.deepEqual(reloads, [null, null])
+})
+
+test('cancelled and overlapping Expo fetches cannot activate, and a failed reload consumes the request', async t => {
+  const services = new Services()
+  const call = (method: string, args: unknown[] = []) => new Promise<unknown[]>((resolve) =>
+    services.call('ExpoUpdates', method, JSON.stringify(args), (...reply) => resolve(reply)))
+  let finish!: () => void
+  const download = new Promise(resolve => { finish = () => resolve({ isNew: true, isRollBackToEmbedded: false }) })
+  let attempts = 0
+  expoModules.ExpoUpdates = {
+    isEnabled: true,
+    fetchUpdateAsync: () => download,
+    reload() { attempts++; throw new Error('restart failed') },
+  }
+  t.after(() => delete expoModules.ExpoUpdates)
+  const answers: unknown[] = []
+  const stop = services.call('ExpoUpdates', 'fetchUpdateAsync', '[]', (...reply) => answers.push(reply))
+  assert.equal((await call('fetchUpdateAsync'))[1], 409)
+  stop!()
+  finish()
+  await new Promise(resolve => setImmediate(resolve))
+  assert.deepEqual(answers, [])
+  assert.equal((await call('activateUpdate', [false]))[1], 409)
+  await call('fetchUpdateAsync')
+  assert.deepEqual(await call('activateUpdate', [false]), [false, 0, 'restart failed'])
+  assert.equal((await call('activateUpdate', [false]))[1], 409)
+  assert.equal(attempts, 1)
+})

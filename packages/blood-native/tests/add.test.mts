@@ -192,10 +192,12 @@ test('list and generate all typed Expo recipes together', async (t) => {
 struct UpdateProbe { step: str = "check" }
 
 @derive(Eq)
-enum UpdateMsg { Check(CheckForUpdateResult), Fetch(FetchUpdateResult) }
+enum UpdateMsg { Check(CheckForUpdateResult), Fetch(FetchUpdateResult), Restart, Activated(ActivateUpdateResult) }
 
 priv fn receive_update(mut s: UpdateProbe, move msg: UpdateMsg, mut _: native.Cmds<UpdateMsg>) {
     s.step = match move msg {
+        .Restart => "restart"
+        .Activated(r) => if r is .Ok { "accepted" } else { "failed" }
         .Check(r) => match move r {
             .Ok(info) => if info.isRollBackToEmbedded { "rollback" } else if info.isAvailable { "fetch" } else { "current" }
             .Invalid => "invalid"
@@ -213,6 +215,10 @@ priv fn draw_update(s: UpdateProbe, mut v: native.View<UpdateMsg>) {
         check_for_update(mut v, "check") { move r => .Check(move r) }
     } else if s.step == "fetch" {
         fetch_update(mut v, "fetch") { move r => .Fetch(move r) }
+    } else if s.step == "downloaded" {
+        v.button("confirm", "Restart", .Restart, native.Style {})
+    } else if s.step == "restart" {
+        activate_update(mut v, "activate", false) { move r => .Activated(move r) }
     }
     v.text("step", s.step, native.Style {})
 }
@@ -232,6 +238,11 @@ test "Expo updates distinguish downloads, rollbacks and failed checks" {
         assert t.called("ExpoUpdates", "fetchUpdateAsync") == "[]"
         t.reply("ExpoUpdates", 200, r#"{"isNew":true,"isRollBackToEmbedded":false}"#)
         assert t.text("step") == "downloaded"
+        assert t.called("ExpoUpdates", "activateUpdate") == ""
+        t.tap("confirm")
+        assert t.called("ExpoUpdates", "activateUpdate") == "[false]"
+        t.reply("ExpoUpdates", 500, "restart failed")
+        assert t.text("step") == "failed"
         let rollback = native.Test.open_in<UpdateProbe, UpdateMsg>(UpdateProbe {}, env, draw_update, receive_update)
         rollback.reply("ExpoUpdates", 200, r#"{"isAvailable":false,"isRollBackToEmbedded":true}"#)
         assert rollback.text("step") == "rollback"

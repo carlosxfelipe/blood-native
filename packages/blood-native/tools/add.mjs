@@ -8,6 +8,7 @@ import { openProject } from './project.mjs'
 const recipes = new Map([
   ['updates', [
     'expo-updates',
+    'ExpoUpdateStatus { pub enabled: bool, pub runtimeVersion: str, pub embedded: bool, pub pending: bool, pub rollback: bool }',
     'ExpoUpdateCheck { pub isAvailable: bool, pub isRollBackToEmbedded: bool }',
     'ExpoUpdateFetch { pub isNew: bool, pub isRollBackToEmbedded: bool }',
   ]],

@@ -1,7 +1,9 @@
 {
   "module": "ExpoUpdates",
   "bindings": [
+    {"method": "getUpdateStatus", "as": "update_status", "returns": "ExpoUpdateStatus"},
     {"method": "checkForUpdateAsync", "as": "check_for_update", "returns": "ExpoUpdateCheck"},
-    {"method": "fetchUpdateAsync", "as": "fetch_update", "returns": "ExpoUpdateFetch"}
+    {"method": "fetchUpdateAsync", "as": "fetch_update", "returns": "ExpoUpdateFetch"},
+    {"method": "activateUpdate", "as": "activate_update", "args": ["bool"], "returns": "void"}
   ]
 }
