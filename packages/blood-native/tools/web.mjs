@@ -24,7 +24,7 @@ function describe(project) {
   return { name: readFileSync(join(project.root, 'plasma.name'), 'utf8').trim() }
 }
 
-function inside(root, target) {
+export function inside(root, target) {
   if (typeof target !== 'string' || isAbsolute(target)) return null
   try {
     const base = realpathSync(root)
@@ -42,7 +42,7 @@ function ownModules(project) {
   return file ? readFileSync(file, 'utf8').replace(/(['"])blood-native(\/entry)?\1/g, "'./runtime.js'") : null
 }
 
-function readConfig(project) {
+export function readConfig(project) {
   try {
     const config = JSON.parse(readFileSync(join(project.root, 'app.json'), 'utf8'))
     return config.expo ?? config
@@ -51,7 +51,7 @@ function readConfig(project) {
   }
 }
 
-function tabIcon(project) {
+export function tabIcon(project) {
   try {
     const { icon } = readConfig(project)
     if (typeof icon !== 'string' || !/\.(png|jpe?g)$/i.test(icon)) return null

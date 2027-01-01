@@ -8,12 +8,18 @@ import { openProject, syncProject } from '../tools/project.mjs'
 const HELP = `Write iOS and Android apps in Blood.
 
   blood-native new <folder>     make a new app
+    --from <address>            start from an app that was shared with --copy
   blood-native test [...]       run the app's tests with blood test
   blood-native start [--offline] [--ios | --android]   start the installed Expo CLI
   blood-native web              open the app in a browser, reloads when you save
   blood-native export <folder>  write the browser version to a folder
   blood-native verify --structure    check view keys and navigation children without a rule file
   blood-native verify [rules.json]   search for a broken UI expectation and write a regression test (--out file)
+  blood-native share            preview the GitHub Pages destination and files
+    --publish                   publish the browser version on GitHub Pages
+    --picture <file>            the picture that a chat shows with the link
+    --copy                      let people read the code and make their own copy
+    --out <folder> --url <address>  write it for another host instead
   blood-native replay <trace|-> replay a UI trace from file or stdin (--expect-text value, --minimize, --out file or --mcp)
     --explore <count>           try up to 64 orders and shrink a failing one
     --seed <n> --prefix <n>     repeat a search and keep initial steps in order
@@ -86,12 +92,14 @@ const commands = {
       args: rest,
       allowPositionals: true,
       allowNegative: true,
-      options: { install: { type: 'boolean', default: true } },
+      options: { install: { type: 'boolean', default: true }, from: { type: 'string' } },
     })
     if (!positionals[0]) throw new Error('Name the folder: blood-native new my-app')
     const { createApp } = await import('../tools/create.mjs')
+    const { fetchSource } = await import('../tools/source.mjs')
     const folder = resolve(positionals[0])
-    createApp(folder, { install: values.install, say })
+    const source = values.from && (await fetchSource(values.from))
+    createApp(folder, { install: values.install, say, source })
     say(`\nMade ${basename(folder)}. Next:\n\n  cd ${quoted(positionals[0])}${values.install ? '' : '\n  npm install'}\n  npx expo start\n`)
   },
 
@@ -193,6 +201,20 @@ const commands = {
     const { exportWeb } = await import('../tools/web.mjs')
     await exportWeb(openProject(resolve(values.project)), resolve(positionals[0]))
     say(`Wrote ${positionals[0]}`)
+  },
+
+  async share() {
+    const { values } = parseArgs({
+      args: rest,
+      options: {
+        project: { type: 'string', default: '.' },
+        out: { type: 'string' }, url: { type: 'string' },
+        publish: { type: 'boolean', default: false }, picture: { type: 'string' }, copy: { type: 'boolean', default: false },
+      },
+    })
+    const { share } = await import('../tools/share.mjs')
+    const paths = { out: values.out && resolve(values.out), picture: values.picture && resolve(values.picture) }
+    await share(openProject(resolve(values.project)), { ...values, ...paths }, say)
   },
 
   async doctor() {

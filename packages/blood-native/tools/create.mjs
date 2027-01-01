@@ -3,6 +3,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, w
 import { basename, delimiter, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { inRepository, repository } from './project.mjs'
+import { unpackSource } from './source.mjs'
 
 const own = fileURLToPath(new URL('..', import.meta.url))
 
@@ -34,7 +35,7 @@ export function findNpm() {
   return [process.execPath, cli]
 }
 
-export function createApp(folder, { install, say }) {
+export function createApp(folder, { install, say, source = null }) {
   if (existsSync(folder) && readdirSync(folder).length) throw new Error(`${folder} is not empty.`)
   const slug = basename(folder).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'my-app'
   const id = idFrom(slug)
@@ -61,6 +62,8 @@ export function createApp(folder, { install, say }) {
   app.expo.ios.bundleIdentifier = `com.example.${id}`
   app.expo.android.package = `com.example.${id}`
   writeJson(join(folder, 'app.json'), app)
+
+  if (source) unpackSource(folder, source, say)
 
   if (!install) return
   say('Installing packages...')

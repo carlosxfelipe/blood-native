@@ -4,7 +4,7 @@ How to write an app with Blood Native. Every example on this page is compiled by
 
 You need only a little Blood to start: structs, enums, `match` and closures. `blood guide` prints the language guide.
 
-[The shape of an app](#the-shape-of-an-app) · [Layout](#layout-and-text) · [Style](#style) · [Presses](#presses) · [Fields](#fields-and-switches) · [Pictures](#pictures) · [Lists](#scrolling-and-lists) · [Screens](#screens) · [Tabs](#tabs) · [Outside world](#the-outside-world) · [Expo modules](#expo-modules) · [Native views](#native-views) · [Motion](#motion) · [Saving](#saving) · [Tests](#tests) · [Release](#release) · [Blood's version](#the-version-of-blood)
+[The shape of an app](#the-shape-of-an-app) · [Layout](#layout-and-text) · [Style](#style) · [Presses](#presses) · [Fields](#fields-and-switches) · [Pictures](#pictures) · [Lists](#scrolling-and-lists) · [Screens](#screens) · [Tabs](#tabs) · [Outside world](#the-outside-world) · [Expo modules](#expo-modules) · [Native views](#native-views) · [Motion](#motion) · [Saving](#saving) · [Tests](#tests) · [Share a link](#share-a-link) · [Release](#release) · [Blood's version](#the-version-of-blood)
 
 <!-- blood
 @derive(Eq, std.Json)
@@ -964,6 +964,18 @@ v.col("save", native.Style { padding: 16.0 }) { v =>
     v.text("label", "Save", native.Style {})
 }
 ```
+
+## Share a link
+
+`npx blood-native share` lists the public destination and files without publishing. Check the list and run the same command with `--publish` to build again and publish to GitHub Pages. A friend taps it and is in the app, without a store. In a chat, the link shows the `name`, the `description` and the `icon` from `app.json`.
+
+- `--picture shot.png` shows a picture of your own in the chat, best 1200 by 630 points.
+- `--copy` adds a button, "Make it yours". It shows the code, and the command that starts a new app from it: `npx blood-native new my-hop --from https://ada.github.io/hop/`.
+- `--out <folder> --url <address>` writes the files for another host. A chat only finds the picture if the address is right.
+
+The app has to be in a GitHub repository. The files go to its `gh-pages` branch. Each update retains the history and other files such as CNAME. Before the first publish the site URL must return HTTP 404. If the branch has a site from somewhere else, `share` stops. The first time, you may have to open Settings, then Pages in the repository and choose the branch. Everyone who has the link can open the app.
+
+`--copy` publishes everything in `src`, the pictures and `index.js`. Look for keys and passwords first. A copy gets its own name and ids, and is told which packages the original also uses. Read the code of others before you start it.
 
 ## Release
 
