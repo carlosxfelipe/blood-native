@@ -12,6 +12,29 @@ cd "$tmp"
 test -f firstapp/src/main.blood
 test "$(cat firstapp/plasma.json)" = "{}"
 test -f firstapp/src/package.blood
+for starter in counter replay reader widget; do
+  target="${starter}app"
+  "$root/standalone/plasma" create --starter "$starter" --minimal "$target"
+  test "$(cat "$target/plasma.name")" = "$target"
+  case "$starter" in
+    replay) "$root/standalone/plasma" kits "$target" | grep -Fx 'Included kits  services' ;;
+    widget) cmp "$target/plasma.json" "$root/standalone/widget/plasma.json" ;;
+    *) cmp "$target/plasma.json" leanapp/plasma.json ;;
+  esac
+  "$root/standalone/plasma" test "$target"
+  test ! -e "$target/.blood-native"
+  test ! -e "$target/workspace.blood"
+done
+"$root/standalone/plasma" create --minimal --starter reader reader2
+cmp reader2/src/main.blood "$root/examples/reader/src/main.blood"
+printf '%s\n' 'test "failure" { assert false }' >> reader2/src/main.blood
+if "$root/standalone/plasma" test reader2 >/dev/null 2>&1; then exit 1; fi
+if "$root/standalone/plasma" test missing >/dev/null 2>&1; then exit 1; fi
+for invalid in unknown ../tour; do
+  if "$root/standalone/plasma" create --starter "$invalid" badapp 2>/dev/null; then exit 1; fi
+done
+if "$root/standalone/plasma" create --starter reader --starter replay badapp 2>/dev/null; then exit 1; fi
+test ! -e badapp
 BLOOD_APP="$tmp/firstapp"
 source "$root/standalone/identity.sh"
 test "$android_id" = dev.bloodnative.plasma.firstapp

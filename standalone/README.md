@@ -4,6 +4,24 @@ Run the same app on the iPhone simulator and an Android emulator. The compiler r
 
 Blood Native Plasma includes the native hosts and the local `plasma` command. Both ship as source in the Blood Native repository. Existing Expo apps keep their usual entry point.
 
+## Start with a tested app
+
+From the repository root with Blood 0.0.30 on your path, run
+
+```sh
+standalone/plasma create --starter replay --minimal lab
+standalone/plasma test lab
+```
+
+The test command runs the Blood tests in a temporary workspace with this checkout’s library. It leaves your app directory untouched and needs neither Node nor a phone SDK. Use a native build to check the actual controls and permissions.
+
+| Starter | What to try |
+| --- | --- |
+| `counter` (default) | Add and subtract with two buttons. |
+| `replay` | Replay two requests that finish out of order and copy the trace. Even with `--minimal`, this includes the services kit for clipboard access. |
+| `reader` | Turn pages. The tests simulate folds. Plasma uses a single page without a posture provider. |
+| `widget` | Publish a count to the [home screen widget](#home-screen-widget). This starter always enables the widget and uses no optional kits. |
+
 ## Build without installing
 
 From the repository root, add the local tool to your current shell.
@@ -90,7 +108,7 @@ plasma build --compact android firstapp
 plasma size .build/android/Tour.apk --max-bytes 300000 --json
 ```
 
-The minimal starter writes `{"kits":[]}` to `plasma.json`. Omit the field to keep all default kits. Add only the features your app uses, for example `{"kits":["database","pickers"]}`. The default list is `audio`, `biometrics`, `camera`, `compose`, `database`, `devices`, `imageOps`, `liquid`, `pickers`, `services`, `vector` and `video`.
+The minimal counter writes `{"kits":[]}` to `plasma.json`. Omit the field to keep all default kits. Add only the features your app uses, for example `{"kits":["database","pickers"]}`. The default list is `audio`, `biometrics`, `camera`, `compose`, `database`, `devices`, `imageOps`, `liquid`, `pickers`, `services`, `vector` and `video`.
 
 The optional iOS `scanner` kit includes `pickers` and requires a camera purpose. See [camera capture and document scanning](tests/pickers/README.md#camera-and-scanned-text). Camera and QR scanning share one kit. Declaring a camera, microphone or biometrics permission includes the corresponding camera, audio or biometrics kit. Motion, location and notifications include `devices`, which also includes `services` for motion readings. Choose `services` on its own for HTTP requests, storage, files, clipboard, device information, speech and screen controls. Selecting a kit alone grants no permissions. Run `plasma kits firstapp` to check the effective list.
 
