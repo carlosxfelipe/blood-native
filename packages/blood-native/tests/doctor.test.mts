@@ -443,3 +443,32 @@ test('doctor accepts the declared npm alias of a native-only package', () => {
   assert.equal(ready, true)
   assert.match(text, /^note\s+expo-camera\s+.*manifest found/m)
 })
+
+test('Linux doctor distinguishes a WebAssembly compiler from one that links host tests', () => {
+  const root = folder()
+  const tools = fakeTools(root)
+  script(join(root, 'apt-get'), '')
+  const platform = Object.getOwnPropertyDescriptor(process, 'platform')!
+  const restore = setEnv({ ...tools, PATH: root, HOME: root, JAVA_HOME: undefined })
+  const check = () => {
+    const lines: string[] = []
+    assert.equal(examine((line: string) => void lines.push(clean(line))), true)
+    return lines.join('\n')
+  }
+  try {
+    Object.defineProperty(process, 'platform', { ...platform, value: 'linux' })
+    script(tools.BLOOD_CC, 'process.exit(process.argv.includes("-x") ? 1 : 0)')
+    const unavailable = check()
+    assert.match(unavailable, /^ok\s+WebAssembly clang/m)
+    assert.match(unavailable, /^note\s+Linux test compiler.*sudo apt-get install clang.*BLOOD_CC/m)
+    script(tools.BLOOD_CC, `const args = process.argv.slice(2)
+      const source = require('node:fs').readFileSync(0, 'utf8')
+      process.exit(args.includes('-o') && !args.includes('-c') && source.includes('__linux__') && source.includes('main(') ? 0 : 1)`)
+    assert.match(check(), /^ok\s+Linux test compiler/m)
+    Object.defineProperty(process, 'platform', { ...platform, value: 'darwin' })
+    assert.doesNotMatch(check(), /Linux test compiler/)
+  } finally {
+    Object.defineProperty(process, 'platform', platform)
+    restore()
+  }
+})
