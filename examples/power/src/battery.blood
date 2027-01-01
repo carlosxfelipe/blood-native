@@ -15,6 +15,62 @@ pub fn battery_level<Msg>(mut v: native.View<Msg>, key: str, send: |move Battery
 }
 
 @derive(Eq)
+pub enum BatteryStateResult { Ok(u32), Missing, Failed(str), Invalid }
+
+pub fn battery_state<Msg>(mut v: native.View<Msg>, key: str, send: |move BatteryStateResult| -> Msg) {
+    v.call(key, "ExpoBattery", "getBatteryStateAsync", "[]") { move reply =>
+        if !reply.ok {
+            if reply.status == 404 { return send(.Missing) }
+            return send(.Failed(reply.body.clone()))
+        }
+        let value = std.json.decode<u32>(reply.body) catch { _ => return send(.Invalid) }
+        send(.Ok(move value))
+    }
+}
+
+@derive(Eq)
+pub enum LowPowerModeResult { Ok(bool), Missing, Failed(str), Invalid }
+
+pub fn low_power_mode<Msg>(mut v: native.View<Msg>, key: str, send: |move LowPowerModeResult| -> Msg) {
+    v.call(key, "ExpoBattery", "isLowPowerModeEnabledAsync", "[]") { move reply =>
+        if !reply.ok {
+            if reply.status == 404 { return send(.Missing) }
+            return send(.Failed(reply.body.clone()))
+        }
+        let value = std.json.decode<bool>(reply.body) catch { _ => return send(.Invalid) }
+        send(.Ok(move value))
+    }
+}
+
+@derive(Eq)
+pub enum ChargingChangesResult { Ok(ChargingReading), Missing, Failed(str), Invalid }
+
+pub fn charging_changes<Msg>(mut v: native.View<Msg>, key: str, send: |move ChargingChangesResult| -> Msg) {
+    v.listen(key, "ExpoBattery", "Expo.batteryStateDidChange", "[]") { move reply =>
+        if !reply.ok {
+            if reply.status == 404 { return send(.Missing) }
+            return send(.Failed(reply.body.clone()))
+        }
+        let value = std.json.decode<ChargingReading>(reply.body) catch { _ => return send(.Invalid) }
+        send(.Ok(move value))
+    }
+}
+
+@derive(Eq)
+pub enum PowerModeChangesResult { Ok(PowerModeReading), Missing, Failed(str), Invalid }
+
+pub fn power_mode_changes<Msg>(mut v: native.View<Msg>, key: str, send: |move PowerModeChangesResult| -> Msg) {
+    v.listen(key, "ExpoBattery", "Expo.powerModeDidChange", "[]") { move reply =>
+        if !reply.ok {
+            if reply.status == 404 { return send(.Missing) }
+            return send(.Failed(reply.body.clone()))
+        }
+        let value = std.json.decode<PowerModeReading>(reply.body) catch { _ => return send(.Invalid) }
+        send(.Ok(move value))
+    }
+}
+
+@derive(Eq)
 pub enum BatteryChangesResult { Ok(BatteryReading), Missing, Failed(str), Invalid }
 
 pub fn battery_changes<Msg>(mut v: native.View<Msg>, key: str, send: |move BatteryChangesResult| -> Msg) {
@@ -30,3 +86,9 @@ pub fn battery_changes<Msg>(mut v: native.View<Msg>, key: str, send: |move Batte
 
 @derive(Eq, std.Json)
 pub struct BatteryReading { pub batteryLevel: f64 }
+
+@derive(Eq, std.Json)
+pub struct ChargingReading { pub batteryState: u32 }
+
+@derive(Eq, std.Json)
+pub struct PowerModeReading { pub lowPowerMode: bool }

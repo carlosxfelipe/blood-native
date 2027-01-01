@@ -451,3 +451,19 @@ test "native media commands preserve timestamps, restore capture and handle unav
   const check = spawnSync(process.env.BLOOD ?? 'blood', ['test', 'power'], { cwd: dir, encoding: 'utf8' })
   assert.equal(check.status, 0, check.stdout + check.stderr || check.error?.message)
 })
+
+test('battery supports charging and power saver events without reinstalling a declared module', (t) => {
+  const { add, file, calls } = app(t)
+  assert.equal(add().status, 0)
+  const manifest = join(file, '../../package.json')
+  const data = JSON.parse(readFileSync(manifest, 'utf8'))
+  for (const field of ['dependencies', 'optionalDependencies']) {
+    writeFileSync(manifest, JSON.stringify({ ...data, dependencies: {}, [field]: { 'expo-battery': '' } }))
+    assert.match(add('battery', '--dry-run').stdout, /Keep expo-battery/)
+  }
+  assert.equal(readFileSync(calls, 'utf8'), 'install expo-battery')
+  const source = readFileSync(file, 'utf8')
+  for (const key of ['getBatteryStateAsync', 'isLowPowerModeEnabledAsync', 'Expo.batteryStateDidChange', 'Expo.powerModeDidChange']) {
+    assert.ok(source.includes('"' + key + '"'))
+  }
+})

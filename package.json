@@ -14,6 +14,7 @@
     "test:host": "node --expose-gc --test \"packages/blood-native/tests/*.test.mts\"",
     "test:examples": "node scripts/test-examples.mts",
     "test:docs": "node scripts/check-docs.mts",
+    "shots": "node scripts/shots.mjs",
     "test:packages": "node --test scripts/test-packages.mts",
     "check": "tsc -p packages/blood-native && tsc -p .",
     "names": "node scripts/names.mts"
@@ -21,6 +22,7 @@
   "devDependencies": {
     "@types/node": "^26.6.12",
     "esbuild": "^0.28.2",
+    "playwright-core": "^1.66.1",
     "typescript": "^7.1.2"
   }
 }

@@ -7,6 +7,7 @@ const stand: Record<string, string> = {
   'react-native': './react-native.mts',
   'blood-native/react-events': './react-native.mts',
   expo: './expo.mts',
+  'expo/fetch': './expo.mts',
 }
 
 registerHooks({

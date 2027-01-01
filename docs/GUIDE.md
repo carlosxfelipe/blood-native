@@ -712,12 +712,14 @@ test "an answer grows" {
 
 - `p.text` is the new part only, and never holds half a character. The last message has `p.done`, with `p.ok` and `p.status` like a reply. If it failed, its `p.text` says why, and what came before is still yours.
 - When you stop drawing it, the request is stopped and its answer sends nothing more. Coming back sends a new request, which starts from the beginning, so empty the answer when you open the screen.
-- The parts are cut where the network cuts them. A server that sends events (`data: ..`) can have one event in two parts.
+- The parts are cut where the network cuts them. For server-sent events, keep a fresh `native.EventReader {}` in state for each request. Pass each chunk to `reader.read(p.text)` and loop over the returned events. Each has `name` and `data`. A blank line finishes an event. Multiple data fields join with a newline. The reader ignores comments, IDs and retry hints.
+
+In tests, `t.stream` and `t.end_stream` target the first active HTTP stream. End that stream before sending parts to the next one.
 
 | Where | `v.stream` |
 | --- | --- |
 | Browser preview | Works |
-| iPhone and Android, with Expo | Not yet. It ends at once with status 404 |
+| iPhone and Android, with Expo | Uses `expo/fetch`. Tested with a local HTTP server and a substitute transport in Node. Device verification is pending. |
 | [Plasma](STANDALONE-COVERAGE.md) | Not yet. It ends at once with status 404 |
 
 A link can open your app. `blood-native new` gives every app its own word for that, the `scheme` in `app.json`, so `people://person/1` belongs to the app with the scheme `people`. `v.on_link` sends one message for the link that started the app, and one for each link that comes while it is open. Draw it outside of the screens, because a link that comes while nothing listens is lost. A screen is open because you draw it, so the message only has to change the state:

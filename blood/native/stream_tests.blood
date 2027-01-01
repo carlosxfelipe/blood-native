@@ -74,3 +74,45 @@ test "coming back halfway through an answer starts a new stream, and the old one
     t.end_stream(200, "")
     assert t.text("answer") == "Hello Ada" && t.app.state.ends == 1
 }
+
+priv fn draw_parallel_chat(_: ChatState, mut v: View<ChatMsg>) {
+    v.stream("first", Request { url: "https://example.com/one" }) { move p => .Got(move p) }
+    v.stream("second", Request { url: "https://example.com/two" }) { move p => .Got(move p) }
+}
+
+test "a simulated part goes to the same single request as its end" {
+    let t = Test.open<ChatState, ChatMsg>(ChatState {}, draw_parallel_chat, on_chat)
+    assert t.screen.subscriptions.len() == 2
+    let second = t.screen.subscriptions[1].token
+    t.stream("one")
+    assert t.app.state.answer == "one"
+    t.end_stream(200, "")
+    assert t.screen.subscriptions.len() == 1 && t.screen.subscriptions[0].token == second
+    t.stream("two")
+    t.end_stream(200, "")
+    assert t.app.state.answer == "onetwo" && t.app.state.ends == 2
+}
+
+test "events come whole, however the text is cut" {
+    let text = ": hi\r\nevent: word\r\ndata: one\r\ndata:two\r\n\r\ndata\n\nid: 7\n\ndata: x\u{e9}\n\ndata: open"
+    let whole = EventReader {}
+    let want = whole.read(text)
+    assert want == [ServerEvent { name: "word", data: "one\ntwo" }, ServerEvent {}, ServerEvent { data: "x\u{e9}" }]
+    let r = EventReader {}
+    let got: Vec<ServerEvent> = []
+    let from: u64 = 0
+    for i in 1..text.len() + 1 {
+        if i < text.len() && text.byte(i) >= 128 && text.byte(i) < 192 { continue }
+        for e in r.read(text[from..i]) { got.push(e.clone()) }
+        from = i
+    }
+    assert got == want
+    assert r.read("\n\n") == [ServerEvent { data: "open" }]
+}
+
+test "a bare data field, a split CRLF and a final CR each work" {
+    let reader = EventReader {}
+    assert reader.read("event: hello\rdata\r\r") == [ServerEvent { name: "hello" }]
+    assert reader.read("\ndata: one\r").is_empty()
+    assert reader.read("\ndata: two\r\r") == [ServerEvent { data: "one\ntwo" }]
+}

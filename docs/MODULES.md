@@ -81,7 +81,7 @@ npx blood-native add battery --dry-run
 npx blood-native add battery
 ```
 
-The first command prints the plan without writing files. The second runs the app’s local Expo CLI to install `expo-battery` if needed. It creates `battery.blood` in the app’s source folder with `battery_level`, `battery_changes` and `BatteryReading`. It leaves your screen alone. See the [example screen](../examples/power/src/main.blood) for how to use them.
+The first command prints the plan without writing files. The second runs the app’s local Expo CLI to install `expo-battery` if needed. It creates `battery.blood` in the app’s source folder with `battery_level`, `battery_changes` and `BatteryReading`. Read charging and power saver state with `battery_state` and `low_power_mode`. Subscribe to `charging_changes` and `power_mode_changes` for updates. It leaves your screen alone. See the [example screen](../examples/power/src/main.blood) for how to use them.
 
 Run it again to check what’s already there. If you edited the file, the command stops before installing anything. If Expo fails it may have changed your dependency files. Check the diff before retrying. Rebuild a custom development client if it lacks the native module.
 
