@@ -45,3 +45,9 @@ Scroll to the end of the menu. Both Plasma and Expo use the same Blood pages.
 - **Benchmarks** shows the three recorded launch rounds for each workload, in order, below its median. Choose Run locally for a separate test that recolors 100 or 400 cells 32 times. Its total includes timer delays and host scheduling. For the recorded results, the iPhone 18 Pro simulator ran iOS 27.2 on an M4 Mac. Search, select and append measure dispatch until the main loop went idle. Animation counts display ticks with fresh updates. Plasma started on the main thread in a separate process. The two other builds started in JavaScript and shared a process. The exact comparison revision is unverified. These figures are historical even when you open the page on Android.
 
 On Plasma, Liquid runs a native wave simulation. Touch it to wake it. It stops drawing once the wave settles.
+
+### Check the keyboard on Sheets
+
+Open Sheets, then Open the sheet. Type River, hide the keyboard and check that the half sheet returns with the name intact. Close the sheet, reopen it, append side and hide the keyboard again. The greeting should read Hello, Riverside. Finally drag the sheet to its highest position before editing. It should stay there when the keyboard closes.
+
+On a Pixel 7 emulator (Android 16, API 36) the sheet stayed high after typing with keyboard restoration disabled. With restoration enabled, both cycles returned to half height and the manual expansion stayed put. On an iPhone Air simulator (iOS 27.3), both cycles retained the name and the alert dismissed the sheet.

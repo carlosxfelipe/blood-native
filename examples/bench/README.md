@@ -110,3 +110,14 @@ A compile error is **shown** when the app has taken its views away. The save aft
 Most of the time is the computer's, so close what else is running.
 
 Set `BLOOD_ENGINE` to `hidden-browser` to measure the [hidden browser](../../docs/ARCHITECTURE.md#the-hidden-browser). Only compare runs that were made one after the other.
+
+### Counter on an Android emulator
+
+On an M4 Mac, Blood 0.0.30 and Expo Go 58.0.7 on a Pixel 7 emulator (Android 16, ARM64), these were consecutive runs of `npm run save -- counter 3 --go --localhost`. With localhost, forward Metro's port first with `adb reverse tcp:8081 tcp:8081`.
+
+| BLOOD_ENGINE | Save 1 to frame | Save 2 | Save 3 | Median |
+| --- | ---: | ---: | ---: | ---: |
+| hidden-browser | 1.22 s | 0.61 s | 0.74 s | 0.74 s |
+| javascript | 2.91 s | 2.03 s | 2.40 s | 2.40 s |
+
+Each engine restored state on all three saves and again after each of three deliberate compile errors. The frame measurement includes the time to report back to Metro. Three saves on a small app tell us little about a large app or animation throughput.
