@@ -1,5 +1,6 @@
 import './hooks.mts'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { test, type TestContext } from 'node:test'
 
 const { DomFabric } = await import('../web/dom.ts')
@@ -137,6 +138,23 @@ test('autofill follows field colors and clears overrides on the same input', (t)
   assert.equal(input.attributes.get('autocomplete'), 'username')
   assert.equal(styles.has('--autofill-ink'), false)
   assert.equal(styles.has('--autofill-background'), false)
+})
+
+test('a field shadow leaves room for the autofill background and can be removed', (t) => {
+  const page = readFileSync(new URL('../web/page.html', import.meta.url), 'utf8')
+  assert.match(page, /\.bn-input \{[^}]*box-shadow: var\(--field-shadow, none\)/)
+  assert.match(page, /:autofill[^}]*box-shadow: inset [^;]*--autofill-background[^;]*--field-shadow/)
+  const { dom, root, field } = preview(t)
+  const shadow = { offsetX: 0, offsetY: 2, blurRadius: 4, spreadDistance: 0, color: 0xff000000 }
+  const raised = dom.cloneNodeWithNewProps(field, { backgroundColor: 0xff112233, boxShadow: [shadow] })
+  dom.completeRoot(1, [raised])
+  const { style } = root.children[0]
+  assert.equal('boxShadow' in style, false)
+  assert.equal(style.values.get('--field-shadow'), '0px 2px 4px 0px rgba(0,0,0,1)')
+  assert.equal(style.values.get('--autofill-background'), 'rgba(17,34,51,1)')
+  dom.completeRoot(1, [dom.cloneNodeWithNewProps(raised, { boxShadow: null })])
+  assert.equal(style.values.has('--field-shadow'), false)
+  assert.equal(style.values.get('--autofill-background'), 'rgba(17,34,51,1)')
 })
 
 const typing = (t: TestContext) => {
