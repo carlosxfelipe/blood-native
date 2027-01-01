@@ -4,6 +4,9 @@
 
 For people who write apps:
 
+- [Plasma watch](../standalone/README.md#rebuild-on-save) for state restoration across simulator rebuilds.
+- [Desktop](../standalone/desktop/README.md) for macOS, Windows and Linux, including Wayland.
+- [Expo Updates](MODULES.md#activate-an-expo-update) for release builds and [the local rollback test](../packages/blood-native/tests/updates/README.md).
 - [Guide](GUIDE.md): the shape of an app, layout, screens, requests, Expo modules, motion, tests, release.
 - [What an app's AGENTS.md says](../template/AGENTS.md): the same for a coding agent, in one page.
 

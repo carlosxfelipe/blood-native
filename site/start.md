@@ -26,4 +26,17 @@ plasma doctor android
 plasma run android examples/tour emulator-5580
 ```
 
-Create your own copy of Counter with `plasma create firstapp`. Change the button label in `firstapp/src/main.blood` and run the same command with `firstapp` in place of `examples/tour`.
+### Keep the count after an edit
+
+With one simulator open, create a copy of Counter and start Watch. Substitute `android` for `ios` to use an Android emulator.
+
+```sh
+plasma create --minimal firstapp
+plasma watch ios firstapp --keep-state
+```
+
+Tap **More** twice. Change the button label in `firstapp/src/main.blood` and save. The rebuilt app should show the new label and a count of 2. [Watch](https://github.com/erkamyaman/blood-native/tree/main/standalone#rebuild-on-save) stores JSON-compatible state in the app cache for this session. Use test data.
+
+### Desktop
+
+Follow the [desktop setup guide](https://github.com/erkamyaman/blood-native/tree/main/standalone/desktop#run-from-the-repository-root). From the repository root, run `python standalone/desktop/build.py examples/counter` on Windows or `plasma desktop examples/counter` in Bash on macOS or Linux. To use native Wayland on Linux, install the [GTK 4 dependencies](https://github.com/erkamyaman/blood-native/tree/main/standalone/desktop#run-directly-on-wayland) and run `/usr/bin/python3 standalone/desktop/build.py examples/counter --backend wayland`.
