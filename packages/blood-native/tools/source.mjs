@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join, relative, resolve, sep } from 'node:path'
 import { bloodFiles, webAssetFiles } from './project.mjs'
 import { inside, tabIcon } from './web.mjs'
@@ -30,7 +30,7 @@ export function packSource(project) {
   }
   const entryName = manifest.main ?? 'index.js'
   const main = inside(root, entryName)
-  if (!main && (typeof entryName !== 'string' || existsSync(resolve(root, entryName)))) {
+  if (!main && (typeof entryName !== 'string' || existsSync(resolve(realpathSync(root), entryName)))) {
     throw new Error('Choose a JavaScript entry inside the app before using --copy.')
   }
   if (main) {

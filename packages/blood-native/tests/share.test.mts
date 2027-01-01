@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
@@ -219,4 +219,7 @@ test('copy refuses to silently drop an entry outside the app', (t) => {
   writeFileSync(join(root, '../shared.js'), 'export const theme = "blue"')
   writeFileSync(join(root, 'package.json'), JSON.stringify({ main: '../shared.js' }))
   assert.throws(() => packSource(openProject(root)), /entry inside the app/)
+  const alias = join(scratch(t), 'alias')
+  symlinkSync(root, alias, process.platform === 'win32' ? 'junction' : 'dir')
+  assert.throws(() => packSource(openProject(alias)), /entry inside the app/)
 })
