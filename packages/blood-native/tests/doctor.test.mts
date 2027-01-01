@@ -472,3 +472,19 @@ test('Linux doctor distinguishes a WebAssembly compiler from one that links host
     restore()
   }
 })
+
+test('doctor checks shared Expo recipe packages once and leaves optional packages optional', () => {
+  const app = folder()
+  writeFileSync(join(app, 'package.json'), JSON.stringify({
+    dependencies: { 'expo-sensors': '1.0.0' },
+    optionalDependencies: { 'expo-speech': '1.0.0' },
+  }))
+  const missing = doctorFor(app)
+  assert.equal(missing.ready, false)
+  assert.equal(missing.text.match(/^missing\s+expo-sensors\s+/gm)?.length, 1)
+  assert.match(missing.text, /^note\s+expo-speech\s+.*optional/m)
+  installed(app, 'expo-sensors')
+  const restored = doctorFor(app)
+  assert.equal(restored.ready, true)
+  assert.match(restored.text, /^ok\s+expo-sensors\s+/m)
+})

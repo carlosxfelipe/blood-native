@@ -1040,7 +1040,7 @@ Blood is young and changes often, so every app is built with the version this li
 { "blood-native": { "blood": "0.0.20" } }
 ```
 
-`npx blood-native doctor` says when the version you installed is not the tested one. It also says whether it found a JDK for `npx expo run:android`. In an app that declares camera, video or WebView packages, it checks that Node can find them and prints the Expo install command if one is missing. If it only finds the package manifest, it says that Node could not resolve the entry, which may be specific to Metro or an incomplete install. A locally installed package still needs a native build check on a phone. With `BLOOD_TOOLCHAIN=local` in front of a command, Blood keeps the version you installed.
+`npx blood-native doctor` says when the version you installed is not the tested one. It also says whether it found a JDK for `npx expo run:android`. It checks declared packages used by the built-in Expo recipes and React Native WebView. A missing required package prints the Expo install command. Missing optional packages only produce a note. If it only finds the package manifest, it says that Node could not resolve the entry, which may be specific to Metro or an incomplete install. A locally installed package still needs a native build check on a phone. With `BLOOD_TOOLCHAIN=local` in front of a command, Blood keeps the version you installed.
 
 ### Start Metro offline
 

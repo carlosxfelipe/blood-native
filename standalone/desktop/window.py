@@ -37,6 +37,40 @@ def extensions(values):
     return values
 
 
+def mime_extensions(values):
+    import mimetypes
+
+    if not isinstance(values, list) or not values:
+        raise ValueError
+    registry = mimetypes.MimeTypes()
+    result = {}
+    for value in values:
+        mime = dialog_text(value).lower()
+        if mime.endswith("/*"):
+            matches = [ext for ext, kind in registry.types_map[1].items() if kind.startswith(mime[:-1])]
+        else:
+            matches = registry.guess_all_extensions(mime)
+        names = extensions([ext[1:] for ext in matches if ext[1:].isascii() and ext[1:].isalnum()])
+        result.update(dict.fromkeys(names))
+    return list(result)
+
+
+def file_pattern(ext):
+    if sys.platform.startswith("linux"):
+        ext = "".join(f"[{c.lower()}{c.upper()}]" if c.isalpha() else c for c in ext)
+    return "*." + ext
+
+
+def file_patterns(types, method):
+    patterns = []
+    for ext in types:
+        pattern = file_pattern(ext)
+        if method != "saveFile" and pattern != "*." + ext:
+            patterns.append("*." + ext)
+        patterns.append(pattern)
+    return tuple(patterns)
+
+
 def dialog_options(method, args):
     values = json.loads(args)
     if values == []:
@@ -67,7 +101,10 @@ def dialog_options(method, args):
             if "filters" in fields:
                 raise ValueError
             types = extensions(fields["extensions"])
-            options["filetypes"] = [(ext.upper(), "*." + ext) for ext in types]
+            options["filetypes"] = []
+            for ext in types:
+                patterns = file_patterns([ext], method)
+                options["filetypes"].append((ext.upper(), patterns[0] if len(patterns) == 1 else patterns))
             first = types[0]
         else:
             filters = fields["filters"]
@@ -75,12 +112,18 @@ def dialog_options(method, args):
                 raise ValueError
             groups = []
             for group in filters:
-                if not isinstance(group, dict) or group.keys() != {"label", "extensions"}:
+                if not isinstance(group, dict):
                     raise ValueError
-                types = extensions(group["extensions"])
-                groups.append((dialog_text(group["label"]), tuple("*." + ext for ext in types)))
+                if group.keys() == {"label", "extensions"}:
+                    types = extensions(group["extensions"])
+                elif group.keys() == {"label", "mimeTypes"}:
+                    types = mime_extensions(group["mimeTypes"])
+                else:
+                    raise ValueError
+                if not groups:
+                    first = types[0]
+                groups.append((dialog_text(group["label"]), file_patterns(types, method)))
             options["filetypes"] = groups
-            first = filters[0]["extensions"][0]
         if method == "saveFile":
             options["defaultextension"] = "." + first
     return options
@@ -545,8 +588,9 @@ def smoke(window, title):
             expected, path = next(choices)
             if method != expected:
                 raise RuntimeError("Wrong dialog")
+            patterns = ("*.[mM][dD]", "*.[tT][xX][tT]") if sys.platform.startswith("linux") else ("*.md", "*.txt")
             if method == "saveFile" and options != {
-                "initialfile": "notes.md", "defaultextension": ".md", "filetypes": [("Notes", ("*.md", "*.txt"))]
+                "initialfile": "notes.md", "defaultextension": ".md", "filetypes": [("Notes", patterns)]
             }:
                 raise RuntimeError("Missing save options")
             return path

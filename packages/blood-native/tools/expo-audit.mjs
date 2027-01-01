@@ -59,6 +59,25 @@ function installed(project, name) {
   }
 }
 
+function installExclusions(entries = []) {
+  if (!Array.isArray(entries) || entries.some(entry => typeof entry !== 'string' || !entry.trim())) {
+    throw new Error('Expected expo.install.exclude to be an array of package names or version specs')
+  }
+  const rules = new Map()
+  for (const entry of entries) {
+    const separator = entry.indexOf('@', 1)
+    if (separator < 0) rules.set(entry, true)
+    else rules.set(entry.slice(0, separator), entry.slice(separator + 1).trim())
+  }
+  return rules
+}
+
+function excluded(expected, rule) {
+  if (rule === true) return true
+  if (!rule || !semver.validRange(rule)) return false
+  return semver.valid(rule) ? expected === rule : semver.subset(expected, rule)
+}
+
 export function checkVersions(project) {
   const manifest = JSON.parse(readFileSync(join(project, 'package.json'), 'utf8'))
   const expo = installed(project, 'expo')
@@ -67,6 +86,7 @@ export function checkVersions(project) {
   if (!ranges || typeof ranges !== 'object' || Array.isArray(ranges) || !Object.keys(ranges).length) {
     throw new Error('Expected an Expo SDK package map in bundledNativeModules.json')
   }
+  const exclusions = installExclusions(manifest.expo?.install?.exclude)
   const optional = manifest.optionalDependencies ?? {}
   const packages = Object.keys({ ...manifest.dependencies, ...manifest.devDependencies, ...optional })
     .filter(name => Object.hasOwn(ranges, name)).sort().map(dependency => {
@@ -75,9 +95,10 @@ export function checkVersions(project) {
         throw new Error('Invalid Expo SDK range for ' + dependency)
       }
       const version = installed(project, dependency)?.version ?? null
-      const status = version === null
-        ? (Object.hasOwn(optional, dependency) ? 'optional' : 'missing')
-        : (semver.satisfies(version, expected) ? 'compatible' : 'mismatch')
+      let status = 'mismatch'
+      if (version === null) status = Object.hasOwn(optional, dependency) ? 'optional' : 'missing'
+      else if (semver.satisfies(version, expected, { includePrerelease: true })) status = 'compatible'
+      else if (excluded(expected, exclusions.get(dependency))) status = 'excluded'
       return { dependency, version, expected, status }
     })
   return { sdk: expo.version, packages }

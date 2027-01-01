@@ -28,7 +28,9 @@ From the app directory, run `npx blood-native expo-audit --versions` after insta
 
 This reads the installed Expo SDK’s `bundledNativeModules.json` and compares direct dependencies, including development and optional packages, against that map. It looks in the app’s `node_modules` and parent workspaces. Missing required packages and version mismatches exit with status 1. An absent optional package is reported as `optional`. Packages outside the map are skipped.
 
-The check runs offline, leaves files alone and does not evaluate app configuration or apply Expo install exclusions. Use [Expo CLI](https://docs.expo.dev/more/expo-cli/) for its full install check and fixes.
+The check reads [`expo.install.exclude`](https://docs.expo.dev/versions/latest/config/package-json/#installexclude) from the app’s `package.json`. A name such as `react-native` marks any version mismatch as `excluded` without failing the check. Like Expo CLI, this uses `semver.subset` for range rules such as `@expo/ui@^58.2.0`. A split range with `||` or a prerelease recommendation can still produce a mismatch. Installed versions are checked with `includePrerelease` enabled. An exact version must match the SDK recommendation exactly. Missing required packages still fail.
+
+The check runs offline, leaves files alone and does not evaluate app configuration. Use [Expo CLI](https://docs.expo.dev/more/expo-cli/) for its full install check and fixes.
 
 ## Check before uploading
 

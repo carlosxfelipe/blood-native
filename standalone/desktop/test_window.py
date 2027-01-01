@@ -1,10 +1,11 @@
 import json
 import tempfile
+import tkinter as tk
 import unittest
 from unittest.mock import Mock, patch
 
 from runtime import Runtime
-from window import Window, entry_index
+from window import Window, dialog_options, entry_index
 
 
 class FieldTests(unittest.TestCase):
@@ -74,6 +75,37 @@ class WindowOptionsTests(unittest.TestCase):
 
 
 class DialogTests(unittest.TestCase):
+    @patch("window.sys.platform", "linux")
+    def test_linux_extension_matches_mixed_case(self):
+        interp = tk.Tcl()
+        for method in ("saveFile", "openFile", "openFiles"):
+            options = dialog_options(method, '[{"extensions":["mp4"]}]')
+            patterns = options["filetypes"][0][1]
+            if method == "saveFile":
+                pattern = patterns
+            else:
+                literal, pattern = patterns
+                self.assertEqual(literal, "*.mp4")
+            for name in ("clip.mp4", "clip.MP4", "clip.Mp4"):
+                self.assertTrue(interp.call("string", "match", pattern, name))
+            self.assertFalse(interp.call("string", "match", pattern, "clip.mp4x"))
+        self.assertEqual(dialog_options("saveFile", '[{"extensions":["mp4"]}]')["defaultextension"], ".mp4")
+
+    @patch("window.sys.platform", "darwin")
+    def test_mime_groups(self):
+        args = '[{"filters":[{"label":"Photos","mimeTypes":["image/png","IMAGE/JPEG","image/png"]}]}]'
+        options = dialog_options("saveFile", args)
+        label, types = options["filetypes"][0]
+        self.assertEqual(label, "Photos")
+        self.assertEqual(options["defaultextension"], ".png")
+        self.assertEqual(types.count("*.png"), 1)
+        self.assertTrue({"*.jpg", "*.jpeg"}.issubset(types))
+        images = dialog_options("openFiles", '[{"filters":[{"label":"Images","mimeTypes":["image/*"]}]}]')
+        patterns = images["filetypes"][0][1]
+        self.assertIn("*.png", patterns)
+        self.assertNotIn("*.txt", patterns)
+        self.assertEqual(dialog_options("openFile", "[]"), {})
+
     @patch("window.filedialog.askopenfilenames")
     def test_multiple(self, picker):
         window = Mock()
@@ -85,6 +117,7 @@ class DialogTests(unittest.TestCase):
         window.root.tk.splitlist.return_value = ("a b", "c")
         self.assertEqual(Window.choose_path(window, "openFiles"), '["a b", "c"]')
 
+    @patch("window.sys.platform", "win32")
     @patch("window.filedialog.asksaveasfilename")
     def test_save_options(self, picker):
         window = Mock()
@@ -97,6 +130,7 @@ class DialogTests(unittest.TestCase):
             defaultextension=".txt", filetypes=[("TXT", "*.txt"), ("MD", "*.md")])
         window.runtime.answer_dialog.assert_called_once_with(2, 200, "report.txt")
 
+    @patch("window.sys.platform", "win32")
     @patch("window.filedialog.asksaveasfilename")
     def test_grouped_save_and_cancel(self, picker):
         window = Mock()
@@ -134,6 +168,10 @@ class DialogTests(unittest.TestCase):
             ("saveFile", '[{"title":2}]'),
             ("openFile", '[{"filters":[]}]'),
             ("openFiles", '[{"filters":[null]}]'),
+            ("openFiles", '[{"filters":[{"label":"Photos","mimeTypes":[]}]}]'),
+            ("openFiles", '[{"filters":[{"label":"Photos","mimeTypes":["image/png",null]}]}]'),
+            ("saveFile", '[{"filters":[{"label":"Photos","mimeTypes":["image/unknown"]}]}]'),
+            ("openFile", '[{"filters":[{"label":"Photos","mimeTypes":["image/png"],"extensions":["png"]}]}]'),
             ("openFile", '[{"filters":[{"label":" ","extensions":["jpg"]}]}]'),
             ("saveFile", '[{"filters":[{"label":"Text","extensions":["*.txt"]}]}]'),
             ("chooseFolder", '[{"filters":[{"label":"Text","extensions":["txt"]}]}]'),
