@@ -81,3 +81,48 @@ test('expo audit checks selected bindings without installing or overwriting them
   assert.equal(run('camera').status, 1)
   assert.equal(run('--check', '../camera').status, 1)
 })
+
+test('Expo version checks use the local SDK and installed packages, including hoisted and scoped modules', t => {
+  const root = mkdtempSync(join(tmpdir(), 'expo versions '))
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const project = join(root, 'apps', 'test')
+  mkdirSync(project, { recursive: true })
+  const install = (dir: string, name: string, version: string) => {
+    const path = join(dir, 'node_modules', name)
+    mkdirSync(path, { recursive: true })
+    writeFileSync(join(path, 'package.json'), JSON.stringify({ name, version, exports: './index.js' }))
+    writeFileSync(join(path, 'index.js'), 'throw new Error("must not load")')
+    return path
+  }
+  const run = (...args: string[]) => spawnSync(process.execPath,
+    [cli, 'expo-audit', '--project', project, '--versions', ...args], { encoding: 'utf8' })
+  const file = join(project, 'package.json')
+  const manifest = JSON.stringify({
+    dependencies: { expo: '*', '@expo/ui': '*', 'react-native': '*', unknown: '*' },
+    devDependencies: { 'jest-expo': '*' },
+    optionalDependencies: { 'expo-camera': '*' },
+  })
+  writeFileSync(file, manifest)
+  writeFileSync(join(project, 'app.config.js'), 'throw new Error("must not load")')
+  assert.match(run().stderr, /Expo SDK/)
+  const index = join(install(root, 'expo', '58.1.0'), 'bundledNativeModules.json')
+  writeFileSync(index, JSON.stringify({ '@expo/ui': '~58.2.1', 'expo-camera': '*', 'react-native': '0.88.2', 'jest-expo': '^58.0.0' }))
+  install(root, '@expo/ui', '58.2.4')
+  install(root, 'jest-expo', '58.1.0')
+  install(project, '@expo/ui', '58.3.0')
+  const result = run('--json')
+  assert.equal(result.status, 1)
+  const report = JSON.parse(result.stdout)
+  assert.equal(report.sdk, '58.1.0')
+  assert.deepEqual(report.packages.map((item: { dependency: string, status: string }) => [item.dependency, item.status]),
+    [['@expo/ui', 'mismatch'], ['expo-camera', 'optional'], ['jest-expo', 'compatible'], ['react-native', 'missing']])
+  assert.match(run().stdout, /@expo\/ui.*58\.3\.0.*~58\.2\.1/)
+  install(root, 'react-native', '0.88.2')
+  rmSync(join(project, 'node_modules'), { recursive: true })
+  assert.equal(run().status, 0)
+  assert.equal(run('--check', 'camera').status, 1)
+  assert.equal(run('camera').status, 1)
+  assert.equal(readFileSync(file, 'utf8'), manifest)
+  writeFileSync(index, '[]')
+  assert.equal(run().status, 1)
+})

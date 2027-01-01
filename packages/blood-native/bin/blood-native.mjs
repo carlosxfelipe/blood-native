@@ -26,6 +26,7 @@ const HELP = `Write iOS and Android apps in Blood.
   blood-native eas --check [--profile NAME]  check native build profiles locally
   blood-native eas [--apply]    preview or create EAS build profiles and worker hook
   blood-native expo-audit [--json]  match declared Expo packages to typed recipes
+  blood-native expo-audit --versions [--json]  check installed packages against the local Expo SDK
   blood-native expo-audit --check <names...>  check generated files and dependencies
   blood-native add --list       show typed Expo bindings and their packages
   blood-native add battery      install expo-battery and write typed bindings
@@ -124,9 +125,17 @@ const commands = {
     const { values, positionals } = parseArgs({
       args: rest,
       allowPositionals: true,
-      options: { project: { type: 'string', default: '.' }, json: { type: 'boolean' }, check: { type: 'boolean' } },
+      options: { project: { type: 'string', default: '.' }, json: { type: 'boolean' }, check: { type: 'boolean' }, versions: { type: 'boolean' } },
     })
-    const { auditExpo, printAudit, checkBindings } = await import('../tools/expo-audit.mjs')
+    const { auditExpo, printAudit, checkBindings, checkVersions, printVersions } = await import('../tools/expo-audit.mjs')
+    if (values.versions) {
+      if (values.check || positionals.length) throw new Error('Usage: blood-native expo-audit --versions [--json]')
+      const report = checkVersions(resolve(values.project))
+      if (values.json) say(JSON.stringify(report, null, 2))
+      else printVersions(report, say)
+      if (report.packages.some(item => item.status === 'missing' || item.status === 'mismatch')) process.exitCode = 1
+      return
+    }
     if (!!values.check !== (positionals.length > 0)) throw new Error('Usage: blood-native expo-audit [--check <names...>] [--json]')
     if (values.check) {
       const checks = checkBindings(resolve(values.project), positionals)

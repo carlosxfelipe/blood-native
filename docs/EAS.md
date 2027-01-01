@@ -22,6 +22,14 @@ Both [profiles](https://docs.expo.dev/build/eas-json/) set `env.BLOOD_ENGINE` to
 
 Set the [post-install hook](https://docs.expo.dev/build-reference/npm-hooks/) in package.json to `"eas-build-post-install": "blood-native eas --worker"`. If you have an existing hook, run both commands in the order your build requires. This requires a version of the Blood Native package that includes the worker command. The worker checks Blood 0.0.30 before the native build. On a clean worker it downloads the pinned installer, checks its SHA-256 and installs the compiler. Allow access to GitHub releases. Configure the Android NDK on custom Android workers.
 
+## Check installed packages
+
+From the app directory, run `npx blood-native expo-audit --versions` after installing dependencies. Add `--json` for the SDK version and a list of packages with their installed version, expected range and status.
+
+This reads the installed Expo SDK’s `bundledNativeModules.json` and compares direct dependencies, including development and optional packages, against that map. It looks in the app’s `node_modules` and parent workspaces. Missing required packages and version mismatches exit with status 1. An absent optional package is reported as `optional`. Packages outside the map are skipped.
+
+The check runs offline, leaves files alone and does not evaluate app configuration or apply Expo install exclusions. Use [Expo CLI](https://docs.expo.dev/more/expo-cli/) for its full install check and fixes.
+
 ## Check before uploading
 
 Run from the app directory. The first command checks every build profile. Use the second for a single target when your project also has JavaScript profiles or shared base profiles.
