@@ -91,7 +91,7 @@ else
   "$tools/aapt2" compile --dir "$out/res" -o "$out/res.zip"
   resources=(-R "$out/res.zip")
 fi
-sed -e "s/android:scheme=\"bloodtour\"/android:scheme=\"$scheme\"/" -e "s/android:label=\"Blood Tour\"/android:label=\"${slug:-Blood Tour}\"/" "$manifest" > "$out/AndroidManifest.xml"
+sed -e "s/dev[.]bloodnative[.]tour[.]photo/$android_id.photo/" -e "s/android:scheme=\"bloodtour\"/android:scheme=\"$scheme\"/" -e "s/android:label=\"Blood Tour\"/android:label=\"${slug:-Blood Tour}\"/" "$manifest" > "$out/AndroidManifest.xml"
 if [ -n "${PLASMA_TRACE_PATH:-}" ]; then
   sed -i.bak 's/<application /<application android:debuggable="true" /' "$out/AndroidManifest.xml"
 fi

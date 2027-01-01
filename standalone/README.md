@@ -86,9 +86,9 @@ plasma build --compact android firstapp
 plasma size .build/android/Tour.apk --max-bytes 300000 --json
 ```
 
-The minimal starter writes `{"kits":[]}` to `plasma.json`. Omit the field to keep all kits. Add only the features your app uses, for example `{"kits":["database","pickers"]}`. The complete list is `audio`, `biometrics`, `camera`, `compose`, `database`, `devices`, `imageOps`, `liquid`, `pickers`, `services`, `vector` and `video`.
+The minimal starter writes `{"kits":[]}` to `plasma.json`. Omit the field to keep all default kits. Add only the features your app uses, for example `{"kits":["database","pickers"]}`. The default list is `audio`, `biometrics`, `camera`, `compose`, `database`, `devices`, `imageOps`, `liquid`, `pickers`, `services`, `vector` and `video`.
 
-Camera and QR scanning share one kit. Declaring a camera, microphone or biometrics permission includes the corresponding camera, audio or biometrics kit. Motion, location and notifications include `devices`, which also includes `services` for motion readings. Choose `services` on its own for HTTP requests, storage, files, clipboard, device information, speech and screen controls. Selecting a kit alone grants no permissions. Run `plasma kits firstapp` to check the effective list.
+The optional iOS `scanner` kit includes `pickers` and requires a camera purpose. See [camera capture and document scanning](tests/pickers/README.md#camera-and-scanned-text). Camera and QR scanning share one kit. Declaring a camera, microphone or biometrics permission includes the corresponding camera, audio or biometrics kit. Motion, location and notifications include `devices`, which also includes `services` for motion readings. Choose `services` on its own for HTTP requests, storage, files, clipboard, device information, speech and screen controls. Selecting a kit alone grants no permissions. Run `plasma kits firstapp` to check the effective list.
 
 iOS excludes unused kit sources. On Android use compact builds with R8 to remove unused classes. When the liquid kit is disabled, compact Android builds without Media3 also omit its native animation code. Standard D8 builds and Media3 builds can retain disabled code. Media3 requires the video kit. The compact test also checks that the minimal counter saves another 15% over compact with all kits.
 

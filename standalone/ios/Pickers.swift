@@ -88,13 +88,53 @@ final class PickBatch {
     }
 }
 
+enum CaptureAccess {
+    static func status(granted: Bool, available: Bool) -> Int {
+        guard granted else { return 403 }
+        return available ? 200 : 503
+    }
+}
+
+#if WITH_Scanner
+import Vision
+enum ScanText {
+    static func read(count: Int, image: (Int) throws -> CGImage) throws -> [String] {
+        try (0..<count).map { index in
+            try autoreleasepool {
+                let request = VNRecognizeTextRequest()
+                request.recognitionLevel = .accurate
+                try VNImageRequestHandler(cgImage: image(index), options: [:]).perform([request])
+                return (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }.joined(separator: "\n")
+            }
+        }
+    }
+
+    static func result(_ pages: [String]?) throws -> String {
+        let body: [String: Any] = ["canceled": pages == nil, "pages": pages as Any? ?? NSNull()]
+        return String(decoding: try JSONSerialization.data(withJSONObject: body), as: UTF8.self)
+    }
+}
+#endif
+
 #if canImport(UIKit)
+import AVFoundation
+#if WITH_Scanner
+import VisionKit
+#endif
 import UIKit
 import PhotosUI
 
 extension Modules {
     func installPickers(root: UIView) {
         let host = PickerHost(root)
+        registerCancellable("imagePicker", "capture") { args, finish in
+            host.camera(args, scan: false, finish: finish)
+        }
+        #if WITH_Scanner
+        registerCancellable("documentScanner", "scan") { args, finish in
+            host.camera(args, scan: true, finish: finish)
+        }
+        #endif
         for (module, method, images) in [("imagePicker", "pick", true), ("documentPicker", "pick", false),
                                          ("ExponentImagePicker", "launchImageLibraryAsync", true),
                                          ("ExpoDocumentPicker", "getDocumentAsync", false)] {
@@ -135,6 +175,35 @@ private final class PickerHost: NSObject, UIDocumentPickerDelegate, PHPickerView
             picker.delegate = self
             controller = picker
         }
+        return show(controller, presenter, finish)
+    }
+
+    func camera(_ args: [Any], scan: Bool, finish: @escaping Modules.Reply) -> (() -> Void)? {
+        guard args.isEmpty else { finish(false, 400, "Expected no arguments"); return nil }
+        guard let presenter = root?.window?.rootViewController else { finish(false, 503, "No window"); return nil }
+        guard reply == nil, presenter.presentedViewController == nil else { finish(false, 409, "Picker busy"); return nil }
+        let granted = Bundle.main.object(forInfoDictionaryKey: "NSCameraUsageDescription") != nil &&
+            AVCaptureDevice.authorizationStatus(for: .video) == .authorized
+        var available = UIImagePickerController.isSourceTypeAvailable(.camera)
+        #if WITH_Scanner
+        if scan { available = VNDocumentCameraViewController.isSupported }
+        #endif
+        let status = CaptureAccess.status(granted: granted, available: available)
+        guard status == 200 else { finish(false, status, status == 403 ? "Camera permission required" : "Camera unavailable"); return nil }
+        #if WITH_Scanner
+        if scan {
+            let scanner = VNDocumentCameraViewController()
+            scanner.delegate = self
+            return show(scanner, presenter, finish)
+        }
+        #endif
+        let camera = UIImagePickerController()
+        camera.sourceType = .camera
+        camera.delegate = self
+        return show(camera, presenter, finish)
+    }
+
+    private func show(_ controller: UIViewController, _ presenter: UIViewController, _ finish: @escaping Modules.Reply) -> (() -> Void)? {
         let request = PickBatch()
         reply = finish
         batch = request
@@ -172,7 +241,11 @@ private final class PickerHost: NSObject, UIDocumentPickerDelegate, PHPickerView
     }
 
     func presentationControllerDidDismiss(_ presentationController: UIPresentationController) {
-        if active === presentationController.presentedViewController, let batch { done(batch) }
+        guard active === presentationController.presentedViewController, let batch else { return }
+        #if WITH_Scanner
+        if active is VNDocumentCameraViewController { finishScan(batch); return }
+        #endif
+        done(batch)
     }
 
     func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
@@ -214,4 +287,73 @@ private final class PickerHost: NSObject, UIDocumentPickerDelegate, PHPickerView
         }
     }
 }
+
+extension PickerHost: UIImagePickerControllerDelegate, UINavigationControllerDelegate {
+    func imagePickerControllerDidCancel(_ picker: UIImagePickerController) {
+        guard picker === active, let batch else { return }
+        picker.dismiss(animated: true)
+        done(batch)
+    }
+
+    func imagePickerController(_ picker: UIImagePickerController, didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey: Any]) {
+        guard picker === active, let request = batch else { return }
+        active = nil
+        picker.dismiss(animated: true)
+        guard let image = info[.originalImage] as? UIImage else { done(request, error: PickFailure.invalid); return }
+        worker.async {
+            do {
+                guard let jpeg = image.jpegData(compressionQuality: 0.92) else { throw PickFailure.invalid }
+                let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".jpg")
+                try jpeg.write(to: url, options: .atomic)
+                defer { try? FileManager.default.removeItem(at: url) }
+                try request.add(url, images: true)
+                DispatchQueue.main.async { self.done(request) }
+            } catch { DispatchQueue.main.async { self.done(request, error: error) } }
+        }
+    }
+}
+
+#if WITH_Scanner
+extension PickerHost: VNDocumentCameraViewControllerDelegate {
+    private func finishScan(_ request: PickBatch, pages: [String]? = nil, failed: Bool = false) {
+        guard batch === request else { return }
+        let finish = reply
+        active = nil
+        reply = nil
+        batch = nil
+        if !failed, let body = try? ScanText.result(pages) {
+            finish?(true, 200, body)
+        } else {
+            finish?(false, 422, "Could not scan document")
+        }
+    }
+
+    func documentCameraViewControllerDidCancel(_ controller: VNDocumentCameraViewController) {
+        guard controller === active, let batch else { return }
+        controller.dismiss(animated: true)
+        finishScan(batch)
+    }
+
+    func documentCameraViewController(_ controller: VNDocumentCameraViewController, didFailWithError error: Error) {
+        guard controller === active, let batch else { return }
+        controller.dismiss(animated: true)
+        finishScan(batch, failed: true)
+    }
+
+    func documentCameraViewController(_ controller: VNDocumentCameraViewController, didFinishWith scan: VNDocumentCameraScan) {
+        guard controller === active, let request = batch else { return }
+        active = nil
+        controller.dismiss(animated: true)
+        worker.async {
+            do {
+                let pages = try ScanText.read(count: scan.pageCount) { index in
+                    guard let image = scan.imageOfPage(at: index).cgImage else { throw PickFailure.invalid }
+                    return image
+                }
+                DispatchQueue.main.async { self.finishScan(request, pages: pages) }
+            } catch { DispatchQueue.main.async { self.finishScan(request, failed: true) } }
+        }
+    }
+}
+#endif
 #endif

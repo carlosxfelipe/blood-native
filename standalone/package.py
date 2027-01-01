@@ -54,11 +54,15 @@ def read_profile(path):
     if not isinstance(widget, bool):
         raise ValueError('Set widget to true or false')
     selected = profile.get('kits', list(kits))
-    if not isinstance(selected, list) or any(not isinstance(k, str) or k not in kits for k in selected):
-        raise ValueError('Choose kits from ' + ', '.join(kits))
+    if not isinstance(selected, list) or any(not isinstance(k, str) or k not in kits and k != 'scanner' for k in selected):
+        raise ValueError('Choose kits from ' + ', '.join([*kits, 'scanner']))
     if len(selected) != len(set(selected)):
         raise ValueError('Remove duplicate kits')
     active = set(selected) | {permission_kits[name] for name in permissions if name in permission_kits}
+    if 'scanner' in active:
+        if 'camera' not in permissions:
+            raise ValueError('Set a camera purpose for scanner')
+        active.add('pickers')
     if 'devices' in active:
         active.add('services')
     return permissions, version, str(build), shortcuts, active, widget
@@ -78,6 +82,7 @@ def build_kits(app, out, platform):
     disabled = sorted(kits[k] for k in kits.keys() - active)
     (out / 'disabled.txt').write_text(''.join(name + '\n' for name in disabled))
     if platform == 'ios':
+        (out / 'scanner.txt').write_text('enabled' if 'scanner' in active else 'disabled')
         return
     flags = ['package dev.bloodnative.tour;', 'final class Kits {']
     flags.append('    static final boolean LOCATION = ' + str('location' in permissions).lower() + ';')
@@ -89,7 +94,7 @@ def build_kits(app, out, platform):
 
 
 def package(platform, app, out):
-    permissions, version, build, shortcuts, _, widget = read_profile(app / 'plasma.json')
+    permissions, version, build, shortcuts, active, widget = read_profile(app / 'plasma.json')
     enabled = sorted(modules[name][0] for name in permissions)
     if platform == 'ios':
         info = plistlib.loads((root / 'ios/Info.plist').read_bytes())
@@ -114,6 +119,8 @@ def package(platform, app, out):
     ET.SubElement(application, 'meta-data', {prefix+'name':'plasma.modules', prefix+'value':'enabled,' + ','.join(enabled)})
     if shortcuts:
         ET.SubElement(application, 'meta-data', {prefix+'name':'plasma.shortcuts', prefix+'value':','.join(shortcuts)})
+    if 'camera' not in permissions or 'pickers' not in active:
+        application.remove(application.find('provider'))
     if 'notifications' not in permissions:
         application.remove(application.find('receiver'))
     if widget:

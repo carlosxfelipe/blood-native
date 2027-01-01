@@ -50,3 +50,25 @@ precondition(images.assets[0]["width"] as? Int == 1 && images.assets[0]["height"
 precondition(images.assets[0]["mimeType"] as? String == "image/png")
 images.remove()
 print("Passed picker options, file copies, duplicate names, limits, cleanup and image metadata")
+
+precondition(CaptureAccess.status(granted: false, available: true) == 403)
+precondition(CaptureAccess.status(granted: true, available: false) == 503)
+precondition(CaptureAccess.status(granted: true, available: true) == 200)
+#if WITH_Scanner
+import AppKit
+let cancelled = try JSONSerialization.jsonObject(with: Data(try ScanText.result(nil).utf8)) as! [String: Any]
+precondition(cancelled["canceled"] as? Bool == true && cancelled["pages"] is NSNull)
+let expected = ["FIRST SAMPLE PAGE", "SECOND SAMPLE PAGE"]
+let pages = try ScanText.read(count: 2) { index in
+    let image = NSImage(size: NSSize(width: 900, height: 360))
+    image.lockFocus()
+    NSColor.white.setFill()
+    NSRect(x: 0, y: 0, width: 900, height: 360).fill()
+    (expected[index] as NSString).draw(at: NSPoint(x: 50, y: 160), withAttributes: [.font: NSFont.systemFont(ofSize: 54), .foregroundColor: NSColor.black])
+    image.unlockFocus()
+    return image.cgImage(forProposedRect: nil, context: nil, hints: nil)!
+}
+let scanned = try JSONSerialization.jsonObject(with: Data(try ScanText.result(pages).utf8)) as! [String: Any]
+precondition(scanned["pages"] as? [String] == expected)
+print("Passed local two-page OCR, order and cancellation")
+#endif
