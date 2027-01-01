@@ -134,6 +134,7 @@ test('a repaired install can supply a new entry point', (t) => {
 })
 
 for (const [key, dependency, module, method, event, field] of [
+  ['updates', 'expo-updates', 'ExpoUpdates', 'checkForUpdateAsync', 'fetchUpdateAsync', 'isRollBackToEmbedded: bool'],
   ['network', 'expo-network', 'ExpoNetwork', 'getNetworkStateAsync', 'onNetworkStateChanged', 'isConnected: bool'],
   ['accelerometer', 'expo-sensors', 'ExponentAccelerometer', 'isAvailableAsync', 'accelerometerDidUpdate', 'z: f64'],
 ] as const) {
@@ -164,7 +165,7 @@ test('list and generate all typed Expo recipes together', async (t) => {
   const list = spawnSync(process.execPath, [cli, 'add', '--list'], { encoding: 'utf8' })
   assert.equal(list.status, 0, list.stderr)
   const recipes = list.stdout.trim().split('\n').map(line => line.trim().split(/\s+/))
-  assert.equal(new Set(recipes.map(([key]) => key)).size, 41)
+  assert.equal(new Set(recipes.map(([key]) => key)).size, 42)
   for (const [key, dependency] of recipes) {
     const result = add(key)
     assert.equal(result.status, 0, result.stderr)
@@ -187,6 +188,60 @@ test('list and generate all typed Expo recipes together', async (t) => {
     assert.ok(existsSync(join(dir, 'screens', key + '.blood')), 'Missing binding for ' + key)
   }
   writeFileSync(join(dir, 'screens/access_tests.blood'), String.raw`namespace power
+
+struct UpdateProbe { step: str = "check" }
+
+@derive(Eq)
+enum UpdateMsg { Check(CheckForUpdateResult), Fetch(FetchUpdateResult) }
+
+priv fn receive_update(mut s: UpdateProbe, move msg: UpdateMsg, mut _: native.Cmds<UpdateMsg>) {
+    s.step = match move msg {
+        .Check(r) => match move r {
+            .Ok(info) => if info.isRollBackToEmbedded { "rollback" } else if info.isAvailable { "fetch" } else { "current" }
+            .Invalid => "invalid"
+            _ => "unavailable"
+        }
+        .Fetch(r) => match move r {
+            .Ok(info) => if info.isRollBackToEmbedded { "rollback" } else if info.isNew { "downloaded" } else { "unchanged" }
+            _ => "failed"
+        }
+    }
+}
+
+priv fn draw_update(s: UpdateProbe, mut v: native.View<UpdateMsg>) {
+    if s.step == "check" {
+        check_for_update(mut v, "check") { move r => .Check(move r) }
+    } else if s.step == "fetch" {
+        fetch_update(mut v, "fetch") { move r => .Fetch(move r) }
+    }
+    v.text("step", s.step, native.Style {})
+}
+
+test "Expo updates distinguish downloads, rollbacks and failed checks" {
+    for platform in [native.Platform.Ios, .Android] {
+        let env = native.Env { platform }
+        let t = native.Test.open_in<UpdateProbe, UpdateMsg>(UpdateProbe {}, env, draw_update, receive_update)
+        assert t.called("ExpoUpdates", "checkForUpdateAsync") == "[]"
+        assert t.called("ExpoUpdates", "fetchUpdateAsync") == ""
+        let available = if platform == .Ios {
+            r#"{"isAvailable":true,"isRollBackToEmbedded":false,"manifest":{"id":"new"}}"#
+        } else {
+            r#"{"isAvailable":true,"isRollBackToEmbedded":false,"manifestString":"{}"}"#
+        }
+        t.reply("ExpoUpdates", 200, available)
+        assert t.called("ExpoUpdates", "fetchUpdateAsync") == "[]"
+        t.reply("ExpoUpdates", 200, r#"{"isNew":true,"isRollBackToEmbedded":false}"#)
+        assert t.text("step") == "downloaded"
+        let rollback = native.Test.open_in<UpdateProbe, UpdateMsg>(UpdateProbe {}, env, draw_update, receive_update)
+        rollback.reply("ExpoUpdates", 200, r#"{"isAvailable":false,"isRollBackToEmbedded":true}"#)
+        assert rollback.text("step") == "rollback"
+        assert rollback.called("ExpoUpdates", "fetchUpdateAsync") == ""
+        let bad = native.Test.open_in<UpdateProbe, UpdateMsg>(UpdateProbe {}, env, draw_update, receive_update)
+        bad.reply("ExpoUpdates", 200, "{}")
+        assert bad.text("step") == "invalid"
+        assert bad.called("ExpoUpdates", "fetchUpdateAsync") == ""
+    }
+}
 
 struct LocaleProbe { text: str = "" }
 

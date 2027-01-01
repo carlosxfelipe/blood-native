@@ -1,0 +1,7 @@
+{
+  "module": "ExpoUpdates",
+  "bindings": [
+    {"method": "checkForUpdateAsync", "as": "check_for_update", "returns": "ExpoUpdateCheck"},
+    {"method": "fetchUpdateAsync", "as": "fetch_update", "returns": "ExpoUpdateFetch"}
+  ]
+}
