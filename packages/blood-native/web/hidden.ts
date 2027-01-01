@@ -52,6 +52,7 @@ function work(): void {
 
 function relay(tag: string, script: string): void {
   let worker: Worker | null = null
+  let opened = false
   let last: Promise<unknown> = Promise.resolve()
   let quick = true
 
@@ -78,16 +79,28 @@ function relay(tag: string, script: string): void {
         clearTimeout(clock)
         done(data)
       }
-      worker.onerror = ({ message }) => done(['trap', message ?? 'The hidden browser could not load its script.'])
+      worker.onerror = ({ message }) => {
+        clearTimeout(clock)
+        done([opened ? 'trap' : 'unable', message || 'The hidden browser could not load its script.'])
+      }
       worker.postMessage(request)
     })
   }
 
   async function pass(turn: number, kind: 'open' | 'step', text: string): Promise<void> {
-    if (kind === 'open') worker ??= new Worker(script)
+    if (kind === 'open' && !worker) {
+      try {
+        worker = new Worker(script)
+      } catch (error) {
+        tell(turn, 'unable', (error as Error).message)
+        return
+      }
+    }
     if (!worker) return
     const [said, words] = await ask(worker, [kind, text], LIMIT[kind])
-    if (said !== 'answer' && said !== 'opened') {
+    if (said === 'opened') opened = true
+    else if (said !== 'answer') {
+      opened = false
       worker.terminate()
       worker = null
     }

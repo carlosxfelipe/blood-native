@@ -19,7 +19,9 @@ Object.assign(globalThis, {
   fetch: (path) => load(new URL(path, workerData.script)),
 })
 parentPort.on('message', (data) => (globalThis.onmessage ? globalThis.onmessage({ data }) : early.push({ data })))
-load(workerData.script).then((response) => response.text()).then((text) => {
+load(workerData.script).then(async (response) => {
+  if (!response.ok) throw new Error('Worker script failed: ' + response.status)
+  const text = await response.text()
   if (workerData.plain) delete globalThis.WebAssembly
   ;(0, eval)(text)
   for (const message of early) globalThis.onmessage(message)
@@ -30,22 +32,28 @@ class Page {
   readonly threads = new Set<Worker>()
   readonly clocks = new Set<() => void>()
   readonly node: FakeNode
+  readonly loaded: Promise<void>
   messages = 0
   private readonly browser: HiddenBrowser
+  private closed = false
   private scope: Context | null = null
 
   constructor(node: FakeNode, browser: HiddenBrowser) {
     this.node = node
     this.browser = browser
-    void this.load(node.props.source.uri)
+    this.loaded = this.load(node.props.source.uri)
   }
 
   private async load(address: string) {
     if (this.browser.silent) return
     const html = await (await fetch(address)).text()
+    if (this.closed) return
     const script = new URL(/<script src="([^"]+)"/.exec(html)![1], address).href
+    const source = await (await fetch(script)).text()
+    if (this.closed) return
     const { threads, clocks } = this
-    const { plain, bridge } = this.browser
+    const { plain, bridge, failWorker } = this.browser
+    const workerScript = failWorker ? new URL('missing.js', script).href : script
     this.scope = createContext({
       location: { search: new URL(address).search },
       document: { currentScript: { src: script } },
@@ -55,9 +63,11 @@ class Page {
       ReactNativeWebView: { postMessage: (data: string) => this.post(data) },
       Worker: class {
         onmessage!: (event: object) => void
-        readonly thread = new Worker(THREAD, { eval: true, workerData: { script, plain } })
+        onerror!: (error: Error) => void
+        readonly thread = new Worker(THREAD, { eval: true, workerData: { script: workerScript, plain } })
         constructor() {
           threads.add(this.thread)
+          this.thread.on('error', (error) => this.onerror(error instanceof Error ? error : new Error(String(error))))
           this.thread.on('message', (data) => this.onmessage({ data }))
         }
         postMessage(data: unknown) {
@@ -69,7 +79,7 @@ class Page {
         }
       },
     })
-    runInContext(await (await fetch(script)).text(), this.scope)
+    runInContext(source, this.scope)
   }
 
   run(script: string) {
@@ -87,6 +97,7 @@ class Page {
   }
 
   close() {
+    this.closed = true
     this.scope = null
     for (const thread of this.threads) void thread.terminate()
   }
@@ -105,6 +116,7 @@ export class HiddenBrowser {
   bridge: 'on' | 'off' | 'gone' = 'on'
   plain = false
   silent = false
+  failWorker = false
   asked = 0
 
   constructor(fabric: FakeFabric) {

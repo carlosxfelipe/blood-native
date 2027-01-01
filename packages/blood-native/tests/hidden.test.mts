@@ -333,7 +333,39 @@ test('a surface that closes takes its page with it', () => {
   assert.equal(browser.pages.size, 0)
 })
 
+test('a worker error after startup stops the app without requesting JavaScript', async (t) => {
+  t.mock.method(console, 'error', () => {})
+  press(button('Spin'))
+  await app.until(() => browser.page.clocks.size)
+  const [thread] = browser.page.threads
+  thread.emit('error', new Error('Worker stopped'))
+  await says('Your app stopped')
+  assert.equal(browser.asked, 0)
+})
+
+for (const stage of ['page', 'script']) {
+  test(`closing the page during the ${stage} fetch stops loading`, async (t) => {
+    const load = globalThis.fetch
+    browser.bridge = 'gone'
+    t.after(() => (browser.bridge = 'on'))
+    const requests: string[] = []
+    t.mock.method(globalThis, 'fetch', async (url: string) => {
+      const response = await load(url)
+      const kind = url.endsWith('hidden.js') ? 'script' : 'page'
+      requests.push(kind)
+      if (kind === stage) browser.page.close()
+      return response
+    })
+    fake.runnables.main({ rootTag: 1 })
+    const page = browser.page
+    await page.loaded
+    assert.deepEqual(requests, stage === 'page' ? ['page'] : ['page', 'script'])
+    assert.equal(page.messages, 0)
+  })
+}
+
 for (const [why, lack] of [
+  ['the worker script fails to load', () => (browser.failWorker = true)],
   ['the app has no hidden browser', () => browser.put(false)],
   ['the hidden browser has no WebAssembly', () => (browser.plain = true)],
 ] as const) {
@@ -343,6 +375,7 @@ for (const [why, lack] of [
     t.after(() => {
       browser.put(true)
       browser.plain = false
+      browser.failWorker = false
       browser.asked = 0
     })
     fake.runnables.main({ rootTag: 1 })
