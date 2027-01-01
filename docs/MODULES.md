@@ -52,7 +52,7 @@ A capability check never grants permission. Test the actual interaction on a dev
 
 The Updates recipe is missing from `blood-native@0.2.2`. If you use that version, follow the [source checkout instructions](../README.md#start-with-expo) first.
 
-Run `npx blood-native add updates` in an app configured for [Expo Updates](https://docs.expo.dev/versions/latest/sdk/updates/). Use a release build with the same runtime version as the update. With the default `auto` engine, changed Blood code runs from the JavaScript bundle when its source hash differs from the native library. Rebuild to update the native library or runtime, or to ship Blood changes in native-only mode.
+Run `npx blood-native add updates` in an app configured for [Expo Updates](https://docs.expo.dev/versions/latest/sdk/updates/). Use a release build with the same runtime version as the update. With the default `auto` engine, changed Blood code runs from the JavaScript bundle when its source hash differs from the native library. Build a new binary when you add or change a native dependency, update the native library or runtime, or ship Blood changes in native-only mode.
 
 1. Call `update_status` to read `enabled`, `runtimeVersion` and `embedded`. If the module is missing or disabled, keep the current screen usable.
 2. On a user request, call `check_for_update`. Check both `isAvailable` and `isRollBackToEmbedded`. A rollback restores the version shipped with the app.

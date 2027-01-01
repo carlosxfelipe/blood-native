@@ -291,7 +291,7 @@ Expo keeps your app state when you save a `.blood` file. In Expo Go on an Androi
 
 For Plasma, run `standalone/plasma watch both examples/counter --keep-state` with an iOS simulator and an Android emulator running. [Watch](standalone/README.md#rebuild-on-save) rebuilds and relaunches on save. Each device restores its own JSON-compatible state and list positions within the same session. Use test data because snapshots stay in the app cache.
 
-For a deployed Expo app, [Expo Updates](docs/MODULES.md#activate-an-expo-update) can check for a compatible update, download it and restart after confirmation. With the default `auto` engine, changed Blood code runs from the JavaScript bundle when its source hash differs from the native library. Rebuild to update the native library or runtime, or to ship Blood changes in native-only mode.
+For a deployed Expo app, [Expo Updates](docs/MODULES.md#activate-an-expo-update) can check for a compatible update, download it and restart after confirmation. With the default `auto` engine, changed Blood code runs from the JavaScript bundle when its source hash differs from the native library. Build a new binary when you add or change a native dependency, update the native library or runtime, or ship Blood changes in native-only mode.
 
 ## What you get
 
