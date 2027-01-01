@@ -1,3 +1,4 @@
+import { gallery } from './shot-gallery.mjs'
 import { chromium } from 'playwright-core'
 import { mkdir, mkdtemp, readdir, rm } from 'node:fs/promises'
 import { parseArgs } from 'node:util'
@@ -10,6 +11,8 @@ const { values, positionals: args } = parseArgs({
   allowPositionals: true,
   options: {
     'round-trip': { type: 'boolean' },
+    gallery: { type: 'boolean' },
+    landscape: { type: 'boolean' },
     store: { type: 'boolean' },
     locale: { type: 'string', multiple: true },
   },
@@ -23,6 +26,8 @@ const origin = 'https://preview.invalid'
 const sizes = values.store
   ? [[440, 956, 3], [360, 640, 3], [1032, 1376, 2]]
   : [[320, 568, 1], [393, 852, 1], [430, 932, 1]]
+if (values.landscape) sizes.push(...sizes.map(([width, height, scale]) => [height, width, scale]))
+const captures = []
 let browser
 try {
   await exportWeb(openProject(resolve(folder)), root)
@@ -58,7 +63,8 @@ try {
         if (errors.length) throw errors[0]
         if (await page.locator('#problem').isVisible()) throw Error(await page.locator('#problem').innerText())
         const prefix = locale ? locale + '-' : ''
-        const path = join(output, prefix + width * scale + 'x' + height * scale + '-' + colorScheme + '-' + step + '.png')
+        const file = prefix + width * scale + 'x' + height * scale + '-' + colorScheme + '-' + step + '.png'
+        const path = join(output, file)
         const image = await page.screenshot({ path, animations: 'disabled' })
         if (image.readUInt32BE(16) !== width * scale || image.readUInt32BE(20) !== height * scale) {
           throw Error('Unexpected PNG dimensions in ' + path)
@@ -69,11 +75,13 @@ try {
           if (!changed) throw Error('No visual change in ' + path)
           if (!image.equals(initial)) throw Error('The screen did not return to its first frame in ' + path)
         }
+        captures.push({ file, width, height, scale, locale, colorScheme, step })
         console.log(path)
       }
       await page.close()
     }
   }
+  if (values.gallery) await gallery(output, captures, taps)
 } finally {
   await browser?.close()
   await rm(root, { recursive: true, force: true })

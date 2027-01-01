@@ -117,3 +117,5 @@ The [headless list tests](../blood/native/list_tests.blood) check both iOS and A
 With Chrome installed, run `npm run shots -- --store --locale en-US --locale de-DE examples/counter .shots More`. This captures the initial screen and each tap in light and dark mode at 1320×2868, 1080×1920 and 2064×2752 pixels. The browser uses phone and tablet viewports with 3× or 2× scaling. Each PNG is checked against its requested dimensions.
 
 Repeat `--locale` to change the browser locale. Apps supply their own translations. These are browser previews. Check native screens and store requirements separately before submitting. Add `--round-trip` and an undo tap to check that the screen returns to its starting state.
+
+Use `--landscape` to include rotated sizes too. Add `--gallery` to write `comparison.html` alongside the PNGs. Open it locally and choose a step to compare every captured size, locale and theme at that step. Click any capture to view the full resolution.
