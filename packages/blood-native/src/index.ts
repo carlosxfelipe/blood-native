@@ -4,6 +4,7 @@ import { getFabricUIManager } from 'blood-native/react-events'
 import './react-events-preload'
 import { CompiledEngine, NativeEngine, type CompiledApp, type Engine, type NativeApp } from './engine'
 import { openFabric } from './fabric'
+import { HiddenBrowser } from './hidden'
 import { Host, type Root, type Stats } from './host'
 import { Phone, type Memory } from './phone'
 import { showProblem } from './problem'
@@ -20,8 +21,9 @@ declare const __DEV__: boolean
 
 export interface AppSource {
   hash?: string
-  engine?: 'auto' | 'native' | 'javascript'
+  engine?: 'auto' | 'native' | 'javascript' | 'hidden-browser'
   assets?: Record<string, number>
+  wasm?: boolean
   code?: string
   open?: () => CompiledApp
   error?: string
@@ -42,6 +44,15 @@ class Surface {
   private broken = false
   private readonly reload = new ReloadState()
   private readonly phone = new Phone(services, memory)
+  private readonly hidden = new HiddenBrowser({
+    view: (name) => this.phone.view(name),
+    opened: (outcome) => {
+      this.reload.outcome = outcome
+    },
+    failed: (error) => this.fail(error),
+    restart: () => this.restart(),
+    show: (title, message) => this.show(title, message),
+  })
 
   constructor(
     private readonly rootTag: number,
@@ -66,7 +77,7 @@ class Surface {
     this.broken = false
     if (this.source.error) return this.show('Your Blood code does not compile', this.source.error)
     try {
-      const engine = this.reload.open(() => openEngine(this.source))
+      const engine = this.reload.open(() => this.open(root))
       this.engine = engine
       this.phone.assets = this.source.assets ?? {}
       this.host = new Host(this.rootTag, engine, this.phone, (error) => this.fail(error), root)
@@ -77,8 +88,22 @@ class Surface {
     }
   }
 
+  private open(root: Root | null): Engine {
+    const { source } = this
+    if (source.wasm) return this.hidden.open(source.hash!, this.rootTag, fabric, root?.node ?? null)
+    this.hidden.leave()
+    return openEngine(source)
+  }
+
+  private restart(): void {
+    const root = this.host?.root ?? null
+    this.close()
+    this.start(root)
+  }
+
   private fail(error: Error): void {
     this.broken = true
+    this.hidden.leave()
     console.error(error)
     if (__DEV__) this.show('Your app stopped', error.message)
   }
@@ -102,11 +127,16 @@ class Surface {
     this.host?.stop()
     this.host = null
   }
+
+  close(): void {
+    this.stop()
+    this.hidden.leave()
+  }
 }
 
 function openEngine(source: AppSource): Engine {
   const choice = source.engine ?? 'auto'
-  if (choice === 'native' || (choice === 'auto' && !__DEV__)) {
+  if (choice === 'native' || (choice !== 'javascript' && !__DEV__)) {
     const native = requireOptionalNativeModule<NativeApp>('BloodNative')
     if (native?.hash && native.hash === source.hash) return new NativeEngine(native)
   }
@@ -119,7 +149,7 @@ const surfaces = new Map<number, Surface>()
 let current: AppSource | null = null
 
 function stopSurface(rootTag: number): void {
-  surfaces.get(rootTag)?.stop()
+  surfaces.get(rootTag)?.close()
   surfaces.delete(rootTag)
 }
 

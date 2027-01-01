@@ -19,6 +19,7 @@
     "web/page.html",
     "web/yours.html",
     "web/runtime.js",
+    "web/hidden.js",
     "template",
     "entry.js",
     "metro.js",

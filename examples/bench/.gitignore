@@ -4,3 +4,4 @@ node_modules
 .blood-native
 /ios
 /android
+/save-app

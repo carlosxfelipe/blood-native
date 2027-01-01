@@ -1,6 +1,7 @@
 import type { Device, Stop, Subscription } from './device'
 import type { Engine } from './engine'
 import { Handle, nextTag, openFabric, type Fabric, type FabricNode } from './fabric'
+import { Held } from './held'
 import { Foreign } from './foreign'
 import { StepHistory, checkedLimit, type StepSample } from './profile'
 import { Output, Writer } from './wire'
@@ -104,6 +105,9 @@ export class Host {
   private calls = new Map<number, Stop | null>()
   private queued = false
   private running = false
+  private asking = false
+  private askedAt = 0
+  private readonly held = new Held()
   private stopped = false
   private lastFrame = 0
   private zone = { minutes: NaN, name: '', read: 0 }
@@ -129,18 +133,15 @@ export class Host {
   }
 
   get root(): Root | null {
-    return this.shown
+    return this.shown ?? this.kept
   }
 
   start(): void {
+    this.engine.listen?.(this.answered)
     this.input.word(Ev.Start)
     this.device.write(this.input)
     this.flush()
-    this.device.watch(() => {
-      this.input.word(Ev.Env)
-      this.device.write(this.input)
-      this.flush()
-    })
+    this.device.watch(this.changed)
   }
 
   stop(): void {
@@ -161,39 +162,14 @@ export class Host {
     this.flush()
   }
 
-  private flush(): void {
-    if (this.running) {
+  private flush(answer: Output | null = null): void {
+    if (this.running || this.asking) {
       this.queued = true
       return
     }
     this.running = true
     try {
-      do {
-        this.queued = false
-        const from = now()
-        this.stamp()
-        this.output = this.engine.step(this.input, this.output)
-        const mid = now()
-        this.input.clear()
-        const samples = this.samples
-        const counts: Record<string, number> | null = samples ? {} : null
-        const { commits, operations } = this.stats
-        this.run(this.output, counts)
-        const hostMs = now() - mid
-        this.stats.steps++
-        this.stats.engineMs += mid - from
-        this.stats.hostMs += hostMs
-        if (samples && counts) {
-          samples.record({
-            step: this.stats.steps,
-            engineMs: mid - from,
-            hostMs,
-            commits: this.stats.commits - commits,
-            operations: this.stats.operations - operations,
-            counts,
-          })
-        }
-      } while ((this.queued || !this.input.empty) && !this.stopped)
+      for (let output = answer ?? this.ask(); output; output = this.askAgain()) this.show(output)
     } catch (error) {
       this.input.clear()
       this.zone.minutes = NaN
@@ -220,8 +196,64 @@ export class Host {
     this.input.moveFirst(from)
   }
 
+  private ask(): Output | null {
+    this.queued = false
+    this.askedAt = now()
+    this.stamp()
+    const output = this.engine.step(this.input, this.output)
+    this.input.clear()
+    this.asking = !output
+    if (output) this.output = output
+    return output
+  }
+
+  private askAgain(): Output | null {
+    return (this.queued || !this.input.empty) && !this.stopped ? this.ask() : null
+  }
+
+  private show(output: Output): void {
+    const from = now()
+    const samples = this.samples
+    const counts: Record<string, number> | null = samples ? {} : null
+    const { commits, operations } = this.stats
+    this.run(output, counts)
+    const engineMs = from - this.askedAt
+    const hostMs = now() - from
+    this.stats.steps++
+    this.stats.engineMs += engineMs
+    this.stats.hostMs += hostMs
+    if (samples && counts) {
+      samples.record({
+        step: this.stats.steps,
+        engineMs,
+        hostMs,
+        commits: this.stats.commits - commits,
+        operations: this.stats.operations - operations,
+        counts,
+      })
+    }
+  }
+
+  private readonly answered = (output: Output): void => {
+    if (this.stopped) return
+    this.asking = false
+    this.flush(output)
+    while (!this.held.empty && !this.asking && !this.stopped) this.held.runFirst()
+  }
+
+  private readonly changed = (): void => {
+    if (this.asking) return this.held.add(this.changed)
+    this.input.word(Ev.Env)
+    this.device.write(this.input)
+    this.flush()
+  }
+
   private readonly receive = (slot: number, type: string, event: Record<string, unknown>): void => {
     if (this.stopped) return
+    if (this.asking) {
+      const handle = this.handles[slot]
+      return this.held.add(() => this.handles[slot] === handle && this.receive(slot, type, event), slot, type)
+    }
     const foreign = this.foreign.get(slot)
     if (foreign) {
       const name = foreign.event(type)
@@ -268,6 +300,7 @@ export class Host {
 
   private readonly frame = (): void => {
     if (this.stopped) return
+    if (this.asking) return this.held.add(this.frame)
     const time = now()
     this.input.word(Ev.Frame)
     this.input.num(Math.min(time - this.lastFrame, 64))
@@ -277,12 +310,28 @@ export class Host {
 
   private reply(token: number, ok: boolean, status: number, body: string, more = false): void {
     if (this.stopped || !this.calls.has(token)) return
+    if (this.asking) return this.held.add(() => this.reply(token, ok, status, body, more))
     if (!more) this.calls.delete(token)
     this.input.word(Ev.Reply)
     this.input.word(token)
     this.input.word(ok ? 1 : 0)
     this.input.word(status)
     this.input.str(body)
+    this.flush()
+  }
+
+  private rang(token: number): void {
+    if (this.stopped) return
+    if (this.asking) return this.held.add(() => this.rang(token))
+    this.timers.delete(token)
+    this.input.word(Ev.Timer)
+    this.input.word(token)
+    this.flush()
+  }
+
+  private readonly goBack = (): void => {
+    if (this.asking) return this.held.add(this.goBack)
+    this.input.word(Ev.Back)
     this.flush()
   }
 
@@ -495,13 +544,7 @@ export class Host {
           const wait = out.num()
           this.timers.set(
             token,
-            setTimeout(() => {
-              this.timers.delete(token)
-              if (this.stopped) return
-              this.input.word(Ev.Timer)
-              this.input.word(token)
-              this.flush()
-            }, wait),
+            setTimeout(() => this.rang(token), wait),
           )
           break
         }
@@ -571,12 +614,7 @@ export class Host {
         }
         case Op.Back:
           this.back?.remove()
-          this.back = out.word()
-            ? this.device.onBack(() => {
-                this.input.word(Ev.Back)
-                this.flush()
-              })
-            : null
+          this.back = out.word() ? this.device.onBack(this.goBack) : null
           break
         case Op.Foreign: {
           const slot = out.word()

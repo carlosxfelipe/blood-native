@@ -3,8 +3,9 @@ import type { Engine } from './engine'
 export type ReloadOutcome = 'initial' | 'restored' | 'unavailable' | 'incompatible' | 'save-failed' | 'load-failed'
 
 export class ReloadState {
-  private saved: string | null = null
   outcome: ReloadOutcome = 'initial'
+
+  constructor(private saved: string | null = null) {}
 
   capture(engine: Engine): void {
     try {

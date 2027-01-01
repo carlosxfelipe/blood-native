@@ -24,6 +24,7 @@ expo-env.d.ts
 /packages/blood-native/blood/
 /packages/blood-native/template/
 /packages/blood-native/web/runtime.js
+/packages/blood-native/web/hidden.js
 /packages/blood-native/LICENSE
 
 # native build output
