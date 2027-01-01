@@ -21,4 +21,4 @@ Scan the QR code with Expo Go. Open `src/main.blood` to edit your screen. See [E
 
 ### Test a release update
 
-A configured release build can download compatible JavaScript and assets. [Try the local update and rollback test](https://github.com/erkamyaman/blood-native/tree/main/packages/blood-native/tests/updates) to see both restart prompts. Compiled Blood changes need a new native build.
+A configured release build can download compatible JavaScript and assets. [Try the local update and rollback test](https://github.com/erkamyaman/blood-native/tree/main/packages/blood-native/tests/updates) to see both restart prompts. With the default `auto` engine, changed Blood code runs from the JavaScript bundle when its source hash differs from the native library. Rebuild to update the native library or runtime, or to ship Blood changes in native-only mode.

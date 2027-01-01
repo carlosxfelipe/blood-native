@@ -39,4 +39,4 @@ Tap **More** twice. Change the button label in `firstapp/src/main.blood` and sav
 
 ### Desktop
 
-Run `plasma desktop examples/counter` on macOS, Windows or Linux. To use native Wayland on Linux, install the [GTK 4 dependencies](https://github.com/erkamyaman/blood-native/tree/main/standalone/desktop#run-directly-on-wayland) and run `/usr/bin/python3 standalone/desktop/build.py examples/counter --backend wayland`.
+Follow the [desktop setup guide](https://github.com/erkamyaman/blood-native/tree/main/standalone/desktop#run-from-the-repository-root). From the repository root, run `python standalone/desktop/build.py examples/counter` on Windows or `plasma desktop examples/counter` in Bash on macOS or Linux. To use native Wayland on Linux, install the [GTK 4 dependencies](https://github.com/erkamyaman/blood-native/tree/main/standalone/desktop#run-directly-on-wayland) and run `/usr/bin/python3 standalone/desktop/build.py examples/counter --backend wayland`.
