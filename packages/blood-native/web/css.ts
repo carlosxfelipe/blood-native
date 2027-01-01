@@ -64,9 +64,9 @@ export function css(props: Props, text: boolean): Props {
     }
     switch (key) {
       case 'flex':
-        out.flexGrow = String(value)
-        out.flexShrink = '1'
-        out.flexBasis = '0%'
+        out.flexGrow ??= String(Math.max(value, 0))
+        out.flexShrink ??= value > 0 && (props.flexBasis ?? null) === null ? '1' : String(Math.max(-value, 0))
+        out.flexBasis ??= value > 0 ? '0%' : 'auto'
         break
       case 'color':
       case 'backgroundColor':
