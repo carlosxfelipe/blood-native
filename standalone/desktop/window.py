@@ -52,6 +52,20 @@ def dialog_options(method, args):
     return options
 
 
+def enable_drops(root, callback):
+    from tkinterdnd2 import TkinterDnD
+    TkinterDnD.require(root)
+    root.tk.call("tkdnd::drop_target", "register", ".", ("DND_Files",))
+    return root.register(callback)
+
+
+def local_file(path):
+    if not isinstance(path, str) or path.replace("\\", "/").startswith("//") or "\0" in path:
+        return False
+    item = Path(path)
+    return item.is_absolute() and item.is_file()
+
+
 class Window:
     def __init__(self, root, runtime):
         self.root = root
@@ -62,6 +76,8 @@ class Window:
         self.size = None
         self.timers = {}
         self.dialog_pending = False
+        self.drop_token = None
+        self.drop_handler = None
         self.error = None
         root.geometry("680x500")
         root.minsize(320, 260)
@@ -97,9 +113,14 @@ class Window:
         return selection
 
     def prompt(self):
-        if self.runtime.dialogs:
-            token = next(iter(self.runtime.dialogs))
+        token = next((t for t in self.runtime.dialogs if t != self.drop_token), None)
+        if token is not None:
             method, args = self.runtime.dialogs[token]
+            if method == "dropFiles":
+                self.wait_for_drop(token, args)
+                self.dialog_pending = False
+                self.schedule()
+                return
             try:
                 arguments = dialog_options(method, args)
             except (ValueError, RecursionError):
@@ -118,8 +139,42 @@ class Window:
         self.dialog_pending = False
         self.schedule()
 
+    def wait_for_drop(self, token, args):
+        try:
+            if json.loads(args) != []:
+                raise ValueError
+            if self.drop_token is not None:
+                self.runtime.answer_dialog(token, 409, "Already waiting for files")
+                return
+            if self.drop_handler is None:
+                self.drop_handler = enable_drops(self.root, self.drop)
+            self.root.tk.call("bind", ".", "<<Drop>>", self.drop_handler + " %D")
+            self.drop_token = token
+        except (ValueError, RecursionError):
+            self.runtime.answer_dialog(token, 400, "Invalid drop options")
+        except (ImportError, RuntimeError, tk.TclError, OSError):
+            self.runtime.answer_dialog(token, 503, "File drops unavailable")
+
+    def drop(self, data):
+        if self.drop_token is None or self.drop_token not in self.runtime.dialogs:
+            return "refuse_drop"
+        try:
+            paths = self.root.tk.splitlist(data)
+            if not paths or not all(local_file(p) for p in paths):
+                return "refuse_drop"
+            body = json.dumps(paths, ensure_ascii=False)
+            body.encode()
+        except (tk.TclError, OSError, ValueError):
+            return "refuse_drop"
+        self.runtime.answer_dialog(self.drop_token, 200, body)
+        self.schedule()
+        return "copy"
+
     def schedule(self):
-        if self.runtime.dialogs and not self.dialog_pending:
+        if self.drop_token is not None and self.drop_token not in self.runtime.dialogs:
+            self.root.tk.call("bind", ".", "<<Drop>>", "list refuse_drop")
+            self.drop_token = None
+        if not self.dialog_pending and any(t != self.drop_token for t in self.runtime.dialogs):
             self.dialog_pending = True
             self.root.after_idle(self.prompt)
         for token, delay in self.runtime.timer_requests:
@@ -345,6 +400,19 @@ def smoke(window, title):
         for button, label in [("Open file", "café.txt"), ("Multiple", '["a", "b"]'), ("Save as", "Canceled"), ("Folder", "Notes")]:
             find(tk.Button, button).invoke()
             find(tk.Label, label)
+        find(tk.Button, "Drop files").invoke()
+        find(tk.Button, "Cancel drop").invoke()
+        window.root.update()
+        if window.drop_token is not None:
+            raise RuntimeError("Drop listener survived cancellation")
+        find(tk.Button, "Drop files").invoke()
+        find(tk.Button, "Cancel drop")
+        if window.drop_token is None:
+            raise RuntimeError("Drop target unavailable")
+        paths = [sys.executable]
+        if window.root.tk.call(window.drop_handler, tuple(paths)) != "copy":
+            raise RuntimeError("Registered drop handler refused an existing file")
+        find(tk.Label, json.dumps(paths, ensure_ascii=False))
         for letter in "Ada":
             find(tk.Entry).insert("end", letter)
         find(tk.Label, "Welcome, Ada")

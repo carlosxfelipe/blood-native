@@ -37,9 +37,21 @@ if s.choosing {
 
 Use `openFile` for an existing file, `saveFile` for a destination or `chooseFolder` for a directory. Each takes an empty argument array. A successful reply contains the selected path as plain text, or an empty string on cancellation. No file is read or written by these calls. Leaving the view discards its reply even if the system sheet is already open.
 
+## Accept a file drop
+
+Install `tkinterdnd2==0.7.0` in the Python environment that runs or packages the app. It is included in `requirements.txt`. In Form, choose **Drop files** and drag one or more files onto the window. **Cancel drop** stops listening. The picker still works without this optional extension.
+
+```blood
+if s.choosing == "dropFiles" {
+    v.call("paths", "desktop", "dropFiles", "[]") { move reply => .Chosen(reply.ok, reply.body.clone()) }
+}
+```
+
+One call waits for one drop. Clear the flag in the reply handler or omit the call to cancel. Only a completed file drop delivers a JSON array of paths. The host checks that every path names an existing file and never reads the contents, moves files or forwards drag previews. It refuses the whole drop for a folder, relative path, network share name or URL and keeps waiting. A second concurrent request gets status 409. Missing TkDND support returns 503. A mounted volume can look like a local file.
+
 ## Test
 
-Run `python standalone/desktop/check.py` after installing the packager. On headless Linux use `xvfb-run -a python standalone/desktop/check.py`. The checks build and launch both examples from source and as bundles. They press More twice and Less once, resize the window, type into a field, check selection and focus, submit with Return, toggle a switch and reset the form. A stand-in for the system dialogs tests path selection and cancellation without opening modal windows. Each bundle must fit within 48 MiB, counting regular files once and excluding symlinks.
+Run `python standalone/desktop/check.py` after installing the packager. On headless Linux use `xvfb-run -a python standalone/desktop/check.py`. The checks build and launch both examples from source and as bundles. They press More twice and Less once, resize the window, type into a field, check selection and focus, submit with Return, toggle a switch and reset the form. The Form check arms and cancels a drop, then passes a test file to the registered Tk callback. It does not simulate a drag from the OS. A stand-in for the system dialogs tests path selection and cancellation without opening modal windows. Each bundle must fit within 48 MiB, counting regular files once and excluding symlinks.
 
 ## Scope
 

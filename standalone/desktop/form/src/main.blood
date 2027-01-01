@@ -16,7 +16,11 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: native.Cmds<Msg>) {
         .Name(value) => { s.name = value.clone() }
         .Quiet(value) => { s.quiet = value }
         .Submit => { s.quiet = true }
-        .Choose(method) => { s.choosing = move method }
+        .Choose(method) => {
+            if method == "dropFiles" { s.result = "Drop files anywhere in this window" }
+            if method.is_empty() { s.result = "Canceled" }
+            s.choosing = move method
+        }
         .Chosen(ok, path) => {
             s.choosing = ""
             s.result = if !ok { "Dialog unavailable" } else if path.is_empty() { "Canceled" } else { move path }
@@ -43,6 +47,11 @@ pub fn draw(s: State, mut v: native.View<Msg>) {
             v.button("many", "Multiple", .Choose("openFiles"), native.Style {})
             v.button("save", "Save as", .Choose("saveFile"), native.Style {})
             v.button("folder", "Folder", .Choose("chooseFolder"), native.Style {})
+            if s.choosing == "dropFiles" {
+                v.button("drop", "Cancel drop", .Choose(""), native.Style {})
+            } else {
+                v.button("drop", "Drop files", .Choose("dropFiles"), native.Style {})
+            }
         }
         v.text("selection", s.result, native.Style {})
         v.button("reset", "Reset", .Reset, native.Style { background: native.rgb(0xC4122F), color: native.WHITE, padding_y: 12.0, radius: 10.0 })
