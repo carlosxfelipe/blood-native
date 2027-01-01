@@ -45,6 +45,8 @@ An iOS build targets an arm64 iPhone and writes `.build/standalone/device/Tour.a
 
 Run `plasma expo examples/tour` from the repository root. Replace `examples/tour` with your project directory. Add `--json` for a machine-readable report. The command reads direct Expo package names from package.json locally and leaves the project untouched.
 
+To compare an Expo app with a target build, run `standalone/plasma expo examples/tour --profile standalone/voice/plasma.json --json`. The `profile` section lists suggested kits absent from the build and undeclared permissions to review. It flags a disabled widget if the app declares `expo-widgets`. The comparison includes kits enabled by permissions and other kits. Differences are advisory. An unreadable or invalid profile exits with status 2.
+
 The report lists possible permissions in `reviewPermissions`. Check which features you use before declaring any. For example, camera capture does not by itself require audio recording.
 
 A partial match means a related native operation exists. Check each call, permission and platform before porting it to Blood. Unmapped packages need manual review. The scan cannot see imports, aliases, transitive dependencies or build plugins. Keep the Expo host for APIs and cloud services your app still depends on.
@@ -287,6 +289,15 @@ Both hosts accept `speech.speak` with one string and `speech.stop` with no argum
 ## Rebuild on save
 
 Run `standalone/plasma watch ios examples/counter` or `standalone/plasma watch android examples/counter emulator-5580`. Change "More" in the button label and save. Watch runs the ordinary native build and relaunches the app. In-memory state resets. Use the playground below for edits that keep compatible state.
+
+To compare one save on both platforms, start an iOS simulator and an Android emulator. Run one of these commands.
+
+```sh
+plasma watch both examples/counter
+plasma watch both examples/counter --ios-device "$IOS_UDID" --android-device emulator-5586
+```
+
+Watch resolves the targets once and prints their IDs. Use `plasma devices ios` and `plasma devices android` to choose when several are running. To switch devices, restart Watch. The builds run in parallel. If one fails, the other finishes and Watch names the failed platform. The next save retries both.
 
 Watch follows files in the app's src folder, plasma.json and plasma.name. It batches quick saves and waits for the current build to finish. If compilation fails, fix the error and save again. Stop with Ctrl+C.
 

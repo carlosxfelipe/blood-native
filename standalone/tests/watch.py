@@ -1,12 +1,44 @@
 from pathlib import Path
 import runpy
+import subprocess
+from threading import Barrier
 import tempfile
 import unittest
+from unittest.mock import patch
 
 module = runpy.run_path(str(Path(__file__).resolve().parents[1] / 'watch.py'))
 
 
 class WatchTest(unittest.TestCase):
+    def test_both_pin_one_device_per_platform_and_retry_after_failure(self):
+        discovery = ['[{"id":"air"}]', '[{"id":"emulator-5586"}]']
+        with patch('subprocess.check_output', side_effect=discovery) as query, patch.dict('os.environ', {'ANDROID_SERIAL': ''}):
+            commands = module['commands'](Path('/my app'), 'both')
+            launches = []
+            together = Barrier(2, timeout=5)
+
+            def run(command):
+                together.wait()
+                launches.append(command[2:])
+                return subprocess.CompletedProcess(command, int(command[2] == 'ios' and len(launches) <= 2))
+
+            with patch('subprocess.run', side_effect=run):
+                self.assertEqual(module['rebuild'](commands), ['ios'])
+                self.assertEqual(module['rebuild'](commands), [])
+            self.assertEqual(query.call_count, 2)
+            self.assertCountEqual(launches, [['ios', Path('/my app'), 'air'], ['android', Path('/my app'), 'emulator-5586']] * 2)
+
+    def test_explicit_ids_and_serial_override_discovery(self):
+        with patch('subprocess.check_output', side_effect=AssertionError), patch.dict('os.environ', {'ANDROID_SERIAL': 'env'}):
+            commands = module['commands'](Path('/app'), 'both', 'air', 'serial')
+            self.assertEqual([c[-1] for c in commands], ['air', 'serial'])
+            self.assertEqual(module['commands'](Path('/app'), 'android')[0][-1], 'env')
+
+    def test_ambiguous_target_stops_before_first_build(self):
+        for targets in ('[]', '[{"id":"one"},{"id":"two"}]'):
+            with patch('subprocess.check_output', return_value=targets), self.assertRaisesRegex(ValueError, 'plasma devices ios'):
+                module['commands'](Path('/app'), 'both')
+
     def test_removing_invalid_config_retries_build(self):
         for kind in ('directory', 'dangling link'):
             with self.subTest(kind=kind), tempfile.TemporaryDirectory() as directory:
