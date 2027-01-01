@@ -119,3 +119,9 @@ With Chrome installed, run `npm run shots -- --store --locale en-US --locale de-
 Repeat `--locale` to change the browser locale. Apps supply their own translations. These are browser previews. Check native screens and store requirements separately before submitting. Add `--round-trip` and an undo tap to check that the screen returns to its starting state.
 
 Use `--landscape` to include rotated sizes too. Add `--gallery` to write `comparison.html` alongside the PNGs. Open it locally and choose a step to compare every captured size, locale and theme at that step. Click any capture to view the full resolution.
+
+## Catch rows that run off the screen
+
+Run `npm run shots -- --check-layout --gallery --landscape examples/counter .shots More`. The command checks each step and exits with an error after writing the gallery if content overflows horizontally. The report names the PNG and shows the required and available CSS widths. It checks the app frame and visible overflow in text, screens and views. A one-pixel difference is ignored for rounding. Inspect intentional overflow and clipped content manually.
+
+Run `node scripts/check-shot-layout.mjs` with Chrome to check the long-word regression and the intentional scroll case.
