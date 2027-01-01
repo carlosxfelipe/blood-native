@@ -1133,6 +1133,14 @@ priv fn Runtime.render<S: std.Storable, Msg: std.Clone + std.Storable>(mut r: Ru
     let _ = reconcile(r.view.tree, mut r.spare.tree, mut r.slots, mut r.scratch, mut r.out, r.env.platform)
     r.sync_tasks()
     r.report()
+    if r.env.platform is .Web && r.spare.preview != r.view.preview {
+        let args = match r.spare.preview {
+            .Auto => "[\"auto\"]"
+            .Light => "[\"light\"]"
+            .Dark => "[\"dark\"]"
+        }
+        r.pending.push(.Call { module: "preview", method: "scheme", args })
+    }
     std.mem.swap(mut r.view, mut r.spare)
     r.keep_text_layouts()
     r.view.drop_springs()
