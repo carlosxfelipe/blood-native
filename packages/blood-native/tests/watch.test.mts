@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
-import { cpSync, mkdirSync, mkdtempSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { once } from 'node:events'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test, type TestContext } from 'node:test'
 import { setTimeout as wait } from 'node:timers/promises'
-import { openProject, repository } from '../tools/project.mjs'
+import { recentBuilds } from '../tools/compile.mjs'
+import { openProject, repository, syncProject } from '../tools/project.mjs'
 import { watchFolder } from '../tools/watch.mjs'
 import { serveWeb } from '../tools/web.mjs'
 
@@ -185,6 +186,98 @@ test('Metro builds after every replaced file', { timeout: 30000 }, async (t) => 
     await until(() => builds() === count, `Did not start build ${count}: ${output}`)
   }
 })
+
+test('Metro keeps two recent builds per server and distinguishes engine fallback', async () => {
+  const cache = recentBuilds()
+  let builds = 0
+  const load = (hash: string, kind = 'js') => cache.forSource(hash)(kind, async () => String(++builds))
+  assert.equal(await load('a', 'wasm'), '1')
+  assert.equal(await load('a'), '2')
+  assert.equal(await load('a', 'wasm'), '1')
+  assert.equal(await load('b'), '3')
+  assert.equal(await load('a'), '4')
+  assert.equal(await recentBuilds().forSource('a')('js', async () => 'fresh'), 'fresh')
+})
+
+test('failed, oversized and superseded compilations never populate the cache', async () => {
+  const cache = recentBuilds()
+  const load = cache.forSource('a')
+  await assert.rejects(load('js', async () => { throw new Error('build failed') }), /build failed/)
+  await load('js', async () => Buffer.alloc(8 * 1024 * 1024 + 1))
+  await load('js', async () => {
+    cache.changed()
+    return 'superseded'
+  })
+  assert.equal(await cache.forSource('a')('js', async () => 'new'), 'new')
+})
+
+test('custom package dependencies bypass reuse', t => {
+  const project = openProject(counter(t))
+  const file = join(project.app, 'package.blood')
+  const original = readFileSync(file, 'utf8')
+  writeFileSync(file, original.replace('../.blood-native/native', '../custom'))
+  assert.equal(syncProject(project).cacheable, false)
+  writeFileSync(file, original)
+  assert.equal(syncProject(project).cacheable, true)
+})
+
+test('linked source folders bypass reuse until removed', { skip: process.platform === 'win32' }, t => {
+  const project = openProject(counter(t))
+  const link = join(project.app, 'shared')
+  symlinkSync(temporary(t), link)
+  assert.equal(syncProject(project).cacheable, false)
+  rmSync(link)
+  assert.equal(syncProject(project).cacheable, true)
+})
+
+for (const engine of ['javascript', 'hidden-browser']) {
+  test(`Metro reuses ${engine} when undoing a change or fixing an error`, { timeout: 30000 }, async t => {
+    const root = counter(t)
+    writeFileSync(join(root, 'build'), `
+      const fs = require('node:fs')
+      const source = fs.readFileSync('src/main.blood', 'utf8')
+      fs.appendFileSync('attempts', 'x')
+      if (source === 'broken') process.exit(1)
+      fs.writeFileSync(process.argv.at(-1), Buffer.from([0,97,115,109,1,0,0,0,0,2,1,source.charCodeAt(0)]))
+    `)
+    const metro = JSON.stringify(join(repository, 'packages/blood-native/metro.js'))
+    const { CI: _, ...env } = process.env
+    const child = spawn(process.execPath, ['-e', `require(${metro}).withBloodNative({ projectRoot: ${JSON.stringify(root)} })`],
+      { env: { ...env, BLOOD_ENGINE: engine } })
+    t.after(async () => {
+      child.kill()
+      await once(child, 'close')
+    })
+    let log = ''
+    child.stdout.on('data', chunk => { log += chunk })
+    await until(() => log.includes('watching'), 'Metro did not start watching')
+    const source = join(root, 'src/main.blood')
+    const original = readFileSync(source, 'utf8')
+    const output = (name: string) => readFileSync(join(root, '.blood-native', name))
+    const script = output('app.js')
+    const wasm = engine === 'hidden-browser' && output('hidden.wasm')
+    const save = async (value: string) => {
+      await wait(150)
+      log = ''
+      replace(source, value)
+      await until(() => log.includes(value === 'broken' ? 'could not build' : 'built in'), 'Missing build')
+    }
+    await save('changed')
+    assert.notDeepEqual(output('app.js'), script)
+    if (wasm) assert.notDeepEqual(output('hidden.wasm'), wasm)
+    await save('broken')
+    await until(() => output('app.js').toString().includes('error:'), 'Missing error module')
+    await save(original)
+    assert.deepEqual(output('app.js'), script)
+    if (wasm) assert.deepEqual(output('hidden.wasm'), wasm)
+    assert.equal(readFileSync(join(root, 'attempts'), 'utf8'), 'xxx')
+    mkdirSync(join(root, 'assets'))
+    writeFileSync(join(root, 'assets/new.png'), 'cover')
+    await save('changed')
+    assert.match(output('app.js').toString(), /new\.png/)
+    assert.equal(readFileSync(join(root, 'attempts'), 'utf8'), 'xxx')
+  })
+}
 
 test('linked folders report new pictures and edits without following cycles', { skip: process.platform === 'win32' }, async t => {
   const root = temporary(t)

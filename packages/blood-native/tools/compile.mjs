@@ -90,7 +90,33 @@ export async function buildWasm(project, name = 'app.wasm', flags = []) {
 
 export const scriptFile = (project, release) => join(project.work, release ? 'app.release.js' : 'app.js')
 
-export async function buildScript(project, { hash, release = false, wasm = false }) {
+export function recentBuilds() {
+  const results = new Map()
+  let revision = 0
+  return {
+    changed() { revision++ },
+    forSource(hash) {
+      const start = revision
+      return async (kind, compile) => {
+        const key = kind + hash
+        if (results.has(key)) {
+          const value = results.get(key)
+          results.delete(key)
+          results.set(key, value)
+          return value
+        }
+        const value = await compile()
+        if (start === revision && Buffer.byteLength(value) <= 8 * 1024 * 1024) {
+          results.set(key, value)
+          if (results.size > 2) results.delete(results.keys().next().value)
+        }
+        return value
+      }
+    },
+  }
+}
+
+export async function buildScript(project, { hash, release = false, wasm = false }, reuse) {
   const parts = [
     `hash: ${JSON.stringify(hash)}`,
     `engine: ${JSON.stringify(project.options.engine)}`,
@@ -98,7 +124,7 @@ export async function buildScript(project, { hash, release = false, wasm = false
   ]
   if (wasm) parts.push('wasm: true')
   else if (!release || project.options.engine !== 'native') {
-    const body = await translate(project, release)
+    const body = reuse && !release ? await reuse('js', () => translate(project, false)) : await translate(project, release)
     parts.push(release ? `open: function () {\n${body}\n}` : `code: ${JSON.stringify(body)}`)
   }
   const script = register(`{ ${parts.join(', ')} }`)

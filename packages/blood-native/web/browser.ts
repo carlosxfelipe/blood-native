@@ -56,8 +56,19 @@ const builtIn: Record<string, Method> = {
       (error) => answer(false, error?.name === 'AbortError' ? 200 : 0, text(error)),
     )
   },
-  'clipboard.copy'([value]) {
-    void navigator.clipboard.writeText(value)
+  'clipboard.copy'(args, answer) {
+    if (args.length !== 1 || typeof args[0] !== 'string') return answer(false, 400, '')
+    navigator.clipboard.writeText(args[0]).then(
+      () => answer(true, 200, ''),
+      (error) => answer(false, 0, text(error)),
+    )
+  },
+  'clipboard.read'(args, answer) {
+    if (args.length !== 0) return answer(false, 400, '')
+    navigator.clipboard.readText().then(
+      (value) => answer(true, 200, value),
+      (error) => answer(false, 0, text(error)),
+    )
   },
   'alert.ask'([title, message, given], answer) {
     const choices: [string, string][] = given.length > 0 ? given : [['OK', 'cancel']]

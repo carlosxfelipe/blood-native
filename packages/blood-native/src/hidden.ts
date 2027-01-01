@@ -69,6 +69,7 @@ class HiddenEngine implements Engine {
   private early: string[] | null = []
   private opening: [hash: string, state: string | null] | null = null
   private turn = 0
+  private readonly startup: ReturnType<typeof setTimeout>
 
   constructor(
     private readonly news: News,
@@ -86,10 +87,10 @@ class HiddenEngine implements Engine {
     })
     const waitForStart = (reason: string, limit: number) => setTimeout(() => this.early && this.handle.alive && news.unable(reason), limit)
     if (!found || !inject) {
-      waitForStart('it is not in this app', 0)
+      this.startup = waitForStart('it is not in this app', 0)
       return
     }
-    waitForStart('it did not start', START_LIMIT)
+    this.startup = waitForStart('it did not start', START_LIMIT)
     engines.set(this.tag, this)
     ;(globalThis as any).bloodNativeHear = hear
     keepNodes(fabric)
@@ -137,6 +138,7 @@ class HiddenEngine implements Engine {
 
   hear([turn, kind, text]: Message): void {
     if (kind === 'ready') {
+      clearTimeout(this.startup)
       this.early?.forEach(this.inject)
       this.early = null
     } else if (turn !== this.turn) return
@@ -160,6 +162,7 @@ class HiddenEngine implements Engine {
   }
 
   leave(): void {
+    clearTimeout(this.startup)
     this.handle.alive = false
     engines.delete(this.tag)
     nodes.delete(this.rootTag)

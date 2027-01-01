@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs'
-import { isAbsolute, join, relative, sep } from 'node:path'
+import { isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { TESTED_BLOOD } from './toolchain.mjs'
 
@@ -19,12 +19,13 @@ function write(path, text) {
   return true
 }
 
-export function bloodFiles(root) {
+export function bloodFiles(root, onLink = () => {}) {
   const out = []
   for (const entry of readdirSync(root, { withFileTypes: true })) {
     if (entry.name.startsWith('.') || entry.name === 'node_modules') continue
     const path = join(root, entry.name)
-    if (entry.isDirectory()) out.push(...bloodFiles(path))
+    if (entry.isSymbolicLink()) onLink()
+    if (entry.isDirectory()) out.push(...bloodFiles(path, onLink))
     else if (entry.name.endsWith('.blood')) out.push(path)
   }
   return out.sort()
@@ -131,8 +132,18 @@ export function syncProject(project) {
     join(root, 'workspace.blood'),
     `Workspace { members: ["${options.app}", ".blood-native/native", ".blood-native/host"], toolchain: "${options.blood}" }\n`,
   )
-  const sources = bloodFiles(app).filter((path) => !path.endsWith('_tests.blood')).map((path) => readFileSync(path, 'utf8'))
-  const name = /name:\s*"([^"]+)"/.exec(readFileSync(join(app, 'package.blood'), 'utf8'))?.[1] ?? 'app'
+  const manifest = readFileSync(join(app, 'package.blood'), 'utf8')
+  const name = /name:\s*"([^"]+)"/.exec(manifest)?.[1] ?? 'app'
+  const starter = `Package {
+    name: "${name}"
+    deps: [Dep { name: "native", source: .Path { path: "../.blood-native/native" } }]
+}`
+  let cacheable = realpathSync(app) === join(realpathSync(root), options.app)
+    && resolve(app, '../.blood-native/native') === to
+    && manifest.trim().replaceAll('\r\n', '\n') === starter
+  const sources = bloodFiles(app, () => { cacheable = false })
+    .filter((path) => !path.endsWith('_tests.blood'))
+    .map((path) => readFileSync(path, 'utf8'))
   const source = sources.map(declarationSource).filter(text => {
     const namespace = /^[ \t]*namespace\s+([\w.]+)/m.exec(text)?.[1]
     return !namespace || namespace === name
@@ -145,7 +156,7 @@ export function syncProject(project) {
   const hash = sourceHash(project, hostSource(name, keeps, starts, steps, ''))
   write(join(work, 'host/host.blood'), hostSource(name, keeps, starts, steps, hash))
   write(join(work, '.gitignore'), '*\n')
-  return { name, keeps, starts, steps, hash }
+  return { name, keeps, starts, steps, hash, cacheable }
 }
 
 function hostPackage(name, path) {

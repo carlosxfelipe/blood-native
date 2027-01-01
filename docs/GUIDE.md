@@ -18,6 +18,7 @@ pub struct State {
     adding: bool = false
     open: i64 = -1
     seconds: u64 = 0
+    pasting: bool = false
     power: str = ""
     left: i64 = 0
     pressed: str = ""
@@ -36,6 +37,7 @@ pub enum Msg {
     Code(str)
     News(bool)
     Loaded(bool, str)
+    Pasted(bool, str)
     Power(str)
     Pressed(str)
     Ready
@@ -769,6 +771,16 @@ v.call("power", "ExpoBattery", "getBatteryLevelAsync", "[]") { move r => .Power(
 
 `r.body` is the answer as JSON. The native name is the one in the package's `requireNativeModule` call. If the app doesn't have the module, `r.ok` is `false` and `r.body` names what is missing. A package has to be in the app when it is built, so after you add one, build the app again. A reload is not enough. `cmds.call` does the same when you don't need the answer. `cmds.copy_text` needs `expo-clipboard`.
 
+On iOS and Android, call `clipboard.hasText` with `[]` to get `true` or `false` without reading the text. Expo uses `expo-clipboard` and Plasma uses the services kit. Only request a read after someone chooses Paste.
+
+```blood
+if s.pasting {
+    v.call("paste", "clipboard", "read", "[]") { move r => .Pasted(r.ok, r.body.clone()) }
+}
+```
+
+Clear `pasting` when the reply arrives. Use the plain text only when `ok` is true. The browser preview supports copy and read where the browser permits clipboard access. It reports 404 for `hasText` so that a check never triggers a paste prompt.
+
 For anything else, add a module of your own in JavaScript. Make `index.js`, and set `"main": "index.js"` in `package.json`:
 
 ```js
@@ -1001,6 +1013,8 @@ A release build compiles your Blood code to machine code for the phone and links
 | `native` | Native library until you save a change, then the JavaScript copy | Native library only, and a smaller bundle | Only 64-bit ARM (`arm64-v8a`) |
 | `javascript` | JavaScript copy | JavaScript copy | All |
 | `hidden-browser` | WebAssembly, in a hidden browser on the phone | As `auto` | As `auto` |
+
+When you undo an edit, Metro can reuse the last two successful Blood builds from this session. JavaScript and WebAssembly have separate entries. Builds over 8 MiB and apps with linked sources or custom package dependencies skip the cache. Restart Metro to clear it.
 
 `hidden-browser` makes a save faster in Expo, because your code doesn't have to become JavaScript. You still see native views. If the phone can't use it, the JavaScript copy runs. To try it once, start with `BLOOD_ENGINE=hidden-browser npx expo start`. [How it works](ARCHITECTURE.md#the-hidden-browser)
 

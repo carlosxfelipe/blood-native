@@ -62,12 +62,13 @@ function withBloodNative(config, options = {}) {
 async function start(root, output, options) {
   const { paint } = await import('./tools/color.mjs')
   const { openProject, syncProject, bloodFiles, inRepository, libraryRoot } = await import('./tools/project.mjs')
-  const { buildScript, errorModule, replaceFile, BloodError } = await import('./tools/compile.mjs')
+  const { buildScript, errorModule, replaceFile, BloodError, recentBuilds } = await import('./tools/compile.mjs')
   const { watchFolder } = await import('./tools/watch.mjs')
   const project = openProject(root)
   const say = (line) => console.log(`${paint('red', 'blood')} ${line}`)
   const hidden = project.options.engine === 'hidden-browser' ? (await import('./tools/hidden.mjs')).openHidden(project, build) : null
 
+  const cache = recentBuilds()
   let building = false
   let again = false
   async function build() {
@@ -78,9 +79,10 @@ async function start(root, output, options) {
     building = true
     const from = Date.now()
     try {
-      const { hash } = syncProject(project)
-      const wasm = (await hidden?.build()) ?? 0
-      const { size } = await buildScript(project, { hash, wasm: wasm > 0 })
+      const { hash, cacheable } = syncProject(project)
+      const reuse = cacheable ? cache.forSource(hash) : undefined
+      const wasm = (await hidden?.build(reuse)) ?? 0
+      const { size } = await buildScript(project, { hash, wasm: wasm > 0 }, reuse)
       if (process.env.BLOOD_SAVE_BENCH) say(`SAVE built ${hash} ${((Date.now() - from) / 1000).toFixed(3)}`)
       say(`built in ${((Date.now() - from) / 1000).toFixed(1)} s (${Math.round((wasm + size) / 1024)} KB)`)
     } catch (error) {
@@ -95,16 +97,20 @@ async function start(root, output, options) {
     }
   }
 
-  await build()
-  if (process.env.CI || options.watch === false) return hidden
+  if (process.env.CI || options.watch === false) {
+    await build()
+    return hidden
+  }
   let timer
   for (const folder of inRepository ? [project.app, libraryRoot()] : [project.app]) {
     watchFolder(folder, (name) => {
       if (!name?.endsWith('.blood')) return
+      cache.changed()
       clearTimeout(timer)
       timer = setTimeout(build, 40)
     }, (error) => say(String(error?.stack ?? error)))
   }
+  await build()
   say(`watching ${bloodFiles(project.app).length} files in ${project.options.app}/`)
   return hidden
 }
