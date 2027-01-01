@@ -35,7 +35,21 @@ if s.choosing {
 }
 ```
 
-Use `openFile` for an existing file, `saveFile` for a destination or `chooseFolder` for a directory. Each takes an empty argument array. A successful reply contains the selected path as plain text, or an empty string on cancellation. No file is read or written by these calls. Leaving the view discards its reply even if the system sheet is already open.
+Use `openFile` for an existing file, `saveFile` for a destination or `chooseFolder` for a directory. Each accepts `[]` or [picker options](#customize-the-system-picker). A successful reply contains the selected path as plain text, or an empty string on cancellation. No file is read or written by these calls. Leaving the view discards its reply even if the system sheet is already open.
+
+For multiple files call `v.call("paths", "desktop", "openFiles", "[]")`. Decode the successful body as a JSON array of paths. Cancel returns `[]`. The picker only returns names.
+
+### Customize the system picker
+
+Pass one options object in the argument array. Each picker accepts a `title` and an `initialDirectory`. Use an absolute path to an existing directory, such as the last folder the user chose. URLs and network share names are rejected. Only `saveFile` accepts a suggested file `name`.
+
+To show a separate filter for each extension, pass `[{"extensions":["md","txt"]}]`. To group related formats under a label, use `filters` instead. Form’s **Save as** button sends this request.
+
+```json
+[{"name":"notes.md","filters":[{"label":"Notes","extensions":["md","txt"]}]}]
+```
+
+Use plain extensions without a dot or wildcard. The first extension is the default for saving. Filters apply to single and multiple file selection and saving. A folder picker accepts only `title` and `initialDirectory`. Invalid options return status 400 before a picker opens.
 
 ## Show a file in its folder
 
@@ -68,9 +82,3 @@ Run `python standalone/desktop/check.py` after installing the packager. On headl
 ## Scope
 
 This preview supports rows, columns, labels, buttons, single-line fields and switches. Use `cmds.select_text(path, start, end)` on a focused field with UTF-16 offsets. Equal offsets place the caret. It uses Tk layout and the iOS compatibility value for `v.env.platform`. Avoid branches that assume UIKit is available. Scrolling, animation, gestures, other native service calls and full mobile style parity are outside the preview.
-
-For multiple files call `v.call("paths", "desktop", "openFiles", "[]")`. Decode the successful body as a JSON array of paths. Cancel returns `[]`. The picker only returns names.
-
-### Customize the system picker
-
-Keep `[]` for the default dialog or pass a single options object inside the argument array. For example, pass `[{"title":"Export notes","name":"notes.txt","extensions":["txt","md"]}]` to `saveFile`. The first extension is the default for saving. Use plain extensions without a dot or wildcard. Only `saveFile` takes a suggested file name. The two open dialogs also accept extension filters. A folder picker accepts just a title. Unsupported options return status 400 before a picker opens.

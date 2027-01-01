@@ -1,3 +1,5 @@
+import json
+import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
@@ -57,6 +59,34 @@ class DialogTests(unittest.TestCase):
             defaultextension=".txt", filetypes=[("TXT", "*.txt"), ("MD", "*.md")])
         window.runtime.answer_dialog.assert_called_once_with(2, 200, "report.txt")
 
+    @patch("window.filedialog.asksaveasfilename")
+    def test_grouped_save_and_cancel(self, picker):
+        window = Mock()
+        window.choose_path = Window.choose_path.__get__(window)
+        groups = [{"label": "Notes", "extensions": ["md", "txt"]}, {"label": "Data", "extensions": ["csv"]}]
+        with tempfile.TemporaryDirectory(prefix="café ") as folder:
+            window.runtime.dialogs = {4: ("saveFile", json.dumps([{"filters": groups, "initialDirectory": folder}]))}
+            picker.return_value = ""
+            Window.prompt(window)
+            picker.assert_called_once_with(parent=window.root, initialdir=folder, defaultextension=".md",
+                filetypes=[("Notes", ("*.md", "*.txt")), ("Data", ("*.csv",))])
+            window.runtime.answer_dialog.assert_called_once_with(4, 200, "")
+
+    def test_starting_directory(self):
+        with tempfile.TemporaryDirectory() as folder:
+            for method in ("openFile", "openFiles", "chooseFolder"):
+                window = Mock()
+                window.runtime.dialogs = {5: (method, json.dumps([{"initialDirectory": folder}]))}
+                window.choose_path.return_value = ""
+                Window.prompt(window)
+                window.choose_path.assert_called_once_with(method, initialdir=folder)
+        for invalid in (folder, __file__, ".", "//server/share", 5, "file:///somewhere"):
+            window = Mock()
+            window.runtime.dialogs = {6: ("chooseFolder", json.dumps([{"initialDirectory": invalid}]))}
+            Window.prompt(window)
+            window.choose_path.assert_not_called()
+            self.assertEqual(window.runtime.answer_dialog.call_args.args[1], 400)
+
     def test_reject_invalid_options(self):
         for method, args in [
             ("openFile", '[{"name":"out"}]'),
@@ -64,6 +94,12 @@ class DialogTests(unittest.TestCase):
             ("openFiles", '[{"extensions":["*"]}]'),
             ("chooseFolder", '[{"extensions":["txt"]}]'),
             ("saveFile", '[{"title":2}]'),
+            ("openFile", '[{"filters":[]}]'),
+            ("openFiles", '[{"filters":[null]}]'),
+            ("openFile", '[{"filters":[{"label":" ","extensions":["jpg"]}]}]'),
+            ("saveFile", '[{"filters":[{"label":"Text","extensions":["*.txt"]}]}]'),
+            ("chooseFolder", '[{"filters":[{"label":"Text","extensions":["txt"]}]}]'),
+            ("openFile", '[{"extensions":["md"],"filters":[{"label":"Text","extensions":["txt"]}]}]'),
             ("openFile", '[{},{}]'),
             ("openFile", '[{"unknown":0}]'),
         ]:

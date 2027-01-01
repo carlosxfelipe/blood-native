@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { lstatSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import JSON5 from 'json5'
 import { openProject } from './project.mjs'
 import { bloodVersion, findBlood, TESTED_BLOOD } from './toolchain.mjs'
 
@@ -20,7 +21,7 @@ const profiles = {
   },
 }
 
-export function configureEas(root, apply, say) {
+function inspectApp(root) {
   const file = join(root, 'package.json')
   const config = join(root, 'eas.json')
   const manifest = lstatSync(file)
@@ -32,7 +33,69 @@ export function configureEas(root, apply, say) {
   if (pkg.scripts !== undefined && (!pkg.scripts || typeof pkg.scripts !== 'object' || Array.isArray(pkg.scripts))) {
     throw new Error('Expected package.json scripts to be an object')
   }
-  const existing = pkg.scripts?.['eas-build-post-install']
+  return { file, config, manifest, pkg, existing: pkg.scripts?.['eas-build-post-install'] }
+}
+
+const record = (value) => value !== null && typeof value === 'object' && !Array.isArray(value)
+
+function checkProfile(build, profile) {
+  const chain = []
+  const seen = new Set()
+  for (let name = profile; name !== undefined;) {
+    if (typeof name !== 'string' || !name) throw new Error('eas.json expects a nonempty build profile name')
+    if (!Object.hasOwn(build, name) || !record(build[name])) {
+      throw new Error('eas.json needs a build profile named ' + JSON.stringify(name))
+    }
+    if (seen.has(name)) throw new Error('eas.json has circular inheritance at ' + name)
+    if (seen.size === 5) throw new Error('eas.json limits inheritance to five profiles including ' + profile)
+    seen.add(name)
+    const item = build[name]
+    for (const part of [item, item.android, item.ios]) {
+      if (part !== undefined && (!record(part) || (part.env !== undefined && !record(part.env)))) {
+        throw new Error('eas.json expects platform and env objects in ' + name)
+      }
+    }
+    chain.unshift(item)
+    name = item.extends
+  }
+  const common = Object.assign(Object.create(null), ...chain.map(p => p.env))
+  for (const platform of ['android', 'ios']) {
+    const env = Object.assign(Object.create(null), common, ...chain.map(p => p[platform]?.env))
+    if (env.BLOOD_ENGINE !== 'native') throw new Error('eas.json ' + profile + ' ' + platform + ' needs env.BLOOD_ENGINE set to native')
+  }
+  const android = Object.assign(Object.create(null), ...chain.map(p => p.android))
+  const ios = Object.assign(Object.create(null), ...chain.map(p => p.ios))
+  if (android.buildType !== undefined && !['apk', 'app-bundle'].includes(android.buildType)) {
+    throw new Error('eas.json ' + profile + ' needs android.buildType apk or app-bundle')
+  }
+  if (ios.simulator !== undefined && typeof ios.simulator !== 'boolean') {
+    throw new Error('eas.json ' + profile + ' needs a boolean ios.simulator')
+  }
+  return profile + '   Android ' + (android.buildType ?? 'default') + '   iOS ' + (ios.simulator ? 'simulator' : 'device')
+}
+
+export function checkEas(root, profile, say) {
+  const { config, existing } = inspectApp(root)
+  if (!lstatSync(config, { throwIfNoEntry: false })?.isFile()) throw new Error('Expected a regular eas.json. Run blood-native eas to preview setup.')
+  const source = readFileSync(config, 'utf8')
+  let build
+  try {
+    build = JSON.parse(source)?.build
+  } catch {
+    try {
+      build = JSON5.parse(source)?.build
+    } catch {
+      throw new Error('Expected valid JSON or JSON5 in eas.json')
+    }
+  }
+  if (!record(build) || !Object.keys(build).length) throw new Error('Expected build profiles in eas.json')
+  if (typeof existing !== 'string' || !existing.trim()) throw new Error('Missing eas-build-post-install in package.json. Add ' + hook)
+  if (existing !== hook) say('Custom eas-build-post-install. Confirm it runs ' + hook)
+  for (const name of profile === undefined ? Object.keys(build) : [profile]) say(checkProfile(build, name))
+}
+
+export function configureEas(root, apply, say) {
+  const { file, config, manifest, pkg, existing } = inspectApp(root)
   if (existing !== undefined && existing !== hook) throw new Error('Keeping existing eas-build-post-install. Chain the Blood hook manually.')
   const previous = lstatSync(config, { throwIfNoEntry: false })
   const json = JSON.stringify(profiles, null, 2) + '\n'

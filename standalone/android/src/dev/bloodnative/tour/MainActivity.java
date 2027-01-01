@@ -321,7 +321,21 @@ public final class MainActivity extends Activity {
                         return;
                     }
                 case "ExpoCamera.getCameraPermissionsAsync": permission(token); return;
+                case "linking.canOpenURL": {
+                    if (args.length() != 1 || !(args.opt(0) instanceof String) || !text.matches("[A-Za-z][A-Za-z0-9+.-]*:.*")) {
+                        engine.reply(token,false,400,"");
+                        return;
+                    }
+                    Intent probe = new Intent(Intent.ACTION_VIEW, Uri.parse(text));
+                    engine.reply(token,true,200,Boolean.toString(probe.resolveActivity(getPackageManager()) != null));
+                    return;
+                }
+                case "linking.openSettings":
                 case "cameraSettings.open":
+                    if ("linking".equals(name) && args.length() != 0) {
+                        engine.reply(token,false,400,"");
+                        return;
+                    }
                     startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+getPackageName())));
                     break;
                 case "linking.openURL":

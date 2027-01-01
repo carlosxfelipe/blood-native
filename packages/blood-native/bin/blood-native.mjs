@@ -23,6 +23,7 @@ const HELP = `Write iOS and Android apps in Blood.
   blood-native replay <trace|-> replay a UI trace from file or stdin (--expect-text value, --minimize, --out file or --mcp)
     --explore <count>           try up to 64 orders and shrink a failing one
     --seed <n> --prefix <n>     repeat a search and keep initial steps in order
+  blood-native eas --check [--profile NAME]  check native build profiles locally
   blood-native eas [--apply]    preview or create EAS build profiles and worker hook
   blood-native expo-audit [--json]  match declared Expo packages to typed recipes
   blood-native expo-audit --check <names...>  check generated files and dependencies
@@ -104,12 +105,18 @@ const commands = {
   },
 
   async eas() {
-    const { configureEas, setupWorker } = await import('../tools/eas.mjs')
+    const { checkEas, configureEas, setupWorker } = await import('../tools/eas.mjs')
     if (rest.length === 1 && rest[0] === '--worker') return setupWorker()
     const { values } = parseArgs({
       args: rest,
-      options: { project: { type: 'string', default: '.' }, apply: { type: 'boolean', default: false } },
+      options: {
+        project: { type: 'string', default: '.' }, apply: { type: 'boolean' },
+        check: { type: 'boolean' }, profile: { type: 'string' },
+      },
     })
+    if (values.check && values.apply) throw new Error('Choose either --apply or --check.')
+    if (values.check) return checkEas(resolve(values.project), values.profile, say)
+    if (values.profile !== undefined) throw new Error('Use --profile with --check.')
     configureEas(resolve(values.project), values.apply, say)
   },
 

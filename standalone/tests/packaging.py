@@ -1,4 +1,4 @@
-from zipfile import ZipFile
+from zipfile import ZIP_DEFLATED, ZipFile
 import json
 import plistlib
 from pathlib import Path
@@ -180,6 +180,33 @@ with tempfile.TemporaryDirectory() as tmp:
                           capture_output=True, check=True)
     changes = json.loads(same.stdout)['comparison']
     assert changes['percent'] == 0 and not changes['files']
+    (old / 'Test').write_bytes(bytes(100000 - len(info)))
+    (app / 'Test').write_bytes(bytes(100011 - len(info)))
+    result = subprocess.run(cmd + ['--max-growth-percent', '0.01'], capture_output=True)
+    assert result.returncode == 1 and b'Over budget by 1 byte' in result.stderr
+    report = json.loads(result.stdout)
+    assert report['comparison']['percent'] == 0.01
+    assert report['budget'] == dict(limitBytes=100010, remainingBytes=-1)
+    assert 'apk' not in report
+    result = subprocess.run(cmd + ['--max-growth-percent', '0.02', '--max-growth-bytes', '11'],
+                            capture_output=True, check=True)
+    assert json.loads(result.stdout)['budget'] == dict(limitBytes=100011, remainingBytes=0)
+    for invalid in ['-1', 'NaN', 'inf', '1.234', '1e3']:
+        assert subprocess.run(cmd + ['--max-growth-percent', invalid], capture_output=True).returncode == 2
+    assert subprocess.run([root / 'plasma', 'size', apk, '--max-growth-percent', '0'], capture_output=True).returncode == 2
+    with ZipFile(before, 'w') as archive:
+        archive.writestr('AndroidManifest.xml', bytes(1024))
+    with ZipFile(apk, 'w', compression=ZIP_DEFLATED) as archive:
+        archive.writestr('AndroidManifest.xml', bytes(1024))
+        archive.comment = b'hello'
+    result = subprocess.run([root / 'plasma', 'size', apk, '--baseline', before, '--json', '--max-growth-percent', '0'],
+                            capture_output=True, check=True)
+    report = json.loads(result.stdout)
+    assert report['apk']['payloadBytes'] + report['apk']['overheadBytes'] == report['bytes']
+    diff = report['comparison']
+    assert not diff['files'] and diff['apk']['overheadBytes'] == 5
+    assert diff['apk']['payloadBytes'] < 0 and diff['apk']['payloadBytes'] + 5 == diff['bytes']
+    assert report['budget']['remainingBytes'] == -diff['bytes']
     apk.write_bytes(b'invalid')
     (app / 'Info.plist').write_bytes(b'<?xml broken')
     for artifact in (apk, app, Path(tmp) / 'missing.apk'):

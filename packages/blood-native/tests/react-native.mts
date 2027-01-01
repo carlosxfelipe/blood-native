@@ -59,6 +59,8 @@ export const TurboModuleRegistry = { get: (name: string) => (name === 'SourceCod
 export const UIManager = { hasViewManagerConfig: (name: string) => fake.views.includes(name) }
 export const Alert = { alert: (...args: unknown[]) => void fake.alerts.push(args) }
 export const Linking = {
+  canOpenURL: async (_url: string) => false,
+  openSettings: async () => {},
   openURL: async (url: string) => void fake.opened.push(url),
   getInitialURL: async () => fake.link,
   addEventListener: (_: string, listener: Listener) => subscribe(listeners.url, listener),

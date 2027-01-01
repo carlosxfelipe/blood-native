@@ -216,3 +216,28 @@ test('clipboard probes leave text alone and paste only reads on request', async 
   assert.deepEqual(await call('read'), [false, 0, 'denied'])
   assert.deepEqual(await call('copy', ['text']), [false, 0, ''])
 })
+
+test('link checks report availability without opening anything and settings require an explicit call', async (t) => {
+  const { Linking } = await import('./react-native.mts')
+  const probe = t.mock.method(Linking, 'canOpenURL', async (url: string) => {
+    if (url === 'unknown:probe') throw new Error('query unavailable')
+    return url.startsWith('https:')
+  })
+  const settings = t.mock.method(Linking, 'openSettings', async () => {})
+  const launch = t.mock.method(Linking, 'openURL')
+  const services = new Services()
+  const call = (method: string, args: unknown) => new Promise((resolve) =>
+    services.call('linking', method, JSON.stringify(args), (...reply) => resolve(reply)))
+  for (const invalid of [[], ['relative'], [123], ['https://example.com', false], { length: 1 }]) {
+    assert.deepEqual(await call('canOpenURL', invalid), [false, 400, ''])
+  }
+  assert.equal(probe.mock.callCount(), 0)
+  assert.deepEqual(await call('canOpenURL', ['https://example.com']), [true, 200, 'true'])
+  assert.deepEqual(await call('canOpenURL', ['unregistered:probe']), [true, 200, 'false'])
+  assert.deepEqual(await call('canOpenURL', ['unknown:probe']), [false, 0, 'query unavailable'])
+  assert.deepEqual(await call('openSettings', ['extra']), [false, 400, ''])
+  assert.equal(settings.mock.callCount(), 0)
+  assert.deepEqual(await call('openSettings', []), [true, 200, ''])
+  assert.equal(settings.mock.callCount(), 1)
+  assert.equal(launch.mock.callCount(), 0)
+})

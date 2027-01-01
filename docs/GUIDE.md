@@ -761,6 +761,10 @@ Anyone can write a link, so check what it says. What comes after `://` is the sa
 
 The address that only starts Expo Go, without `/--/`, sends no message. `npx uri-scheme open people://person/1 --ios` opens a link in the simulator, and with `--android` in the emulator.
 
+On Expo and Plasma phones, use `v.call` with module `linking` and method `canOpenURL` to check a link without opening it. Pass a JSON array with one absolute URL. A successful reply contains the text `true` or `false`. A failed query is different from a successful check that found no handler. iOS scheme declarations and Android package visibility can limit what the app sees.
+
+To let someone change permissions, call `linking.openSettings` with `[]` after they choose the settings button. Recheck permissions when the app returns. The browser preview does not expose either call.
+
 ## Expo modules
 
 Any Expo module can be called by name. Install it as usual (`npx expo install expo-battery`), then give the module's native name, the method and its arguments as a JSON list:
@@ -993,6 +997,8 @@ The app has to be in a GitHub repository. The files go to its `gh-pages` branch.
 `--copy` publishes everything in `src`, the pictures and `index.js`. Look for keys and passwords first. A copy gets its own name and ids, and is told which packages the original also uses. Read the code of others before you start it.
 
 ## Release
+
+For [EAS Build](EAS.md), run `npx blood-native eas --check --profile preview` to check the native profile locally before uploading.
 
 ```sh
 npx expo run:ios --configuration Release

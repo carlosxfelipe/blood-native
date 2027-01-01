@@ -86,6 +86,7 @@ final class TourController: UIViewController {
         super.viewDidLoad()
         engine.setFramesActive(false)
         view.backgroundColor = .black
+        _ = modules
         #if !WITHOUT_Services
         modules.installServices()
         #endif

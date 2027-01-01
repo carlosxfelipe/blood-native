@@ -22,6 +22,19 @@ Both [profiles](https://docs.expo.dev/build/eas-json/) set `env.BLOOD_ENGINE` to
 
 Set the [post-install hook](https://docs.expo.dev/build-reference/npm-hooks/) in package.json to `"eas-build-post-install": "blood-native eas --worker"`. If you have an existing hook, run both commands in the order your build requires. This requires a version of the Blood Native package that includes the worker command. The worker checks Blood 0.0.30 before the native build. On a clean worker it downloads the pinned installer, checks its SHA-256 and installs the compiler. Allow access to GitHub releases. Configure the Android NDK on custom Android workers.
 
+## Check before uploading
+
+Run from the app directory. The first command checks every build profile. Use the second for a single target when your project also has JavaScript profiles or shared base profiles.
+
+```sh
+npx blood-native eas --check
+npx blood-native eas --check --profile preview
+```
+
+The check reads local JSON without running scripts, writing files or contacting Expo. It follows [profile inheritance](https://docs.expo.dev/build/eas-json/) and applies platform environment overrides. It checks that both platforms set `BLOOD_ENGINE` to `native`, validates `ios.simulator` and `android.buildType` when present, and requires a post-install script. A custom script gets a reminder to confirm it runs the worker. A failed check exits with status 1.
+
+These checks cover the Blood Native settings above. EAS still validates the full schema, remote environment, credentials and actual build.
+
 ## Build when ready
 
 Confirm your bundle ID, Android package name, project ownership and permissions. Run `eas init` if you still need to link your project. The following commands upload your project and can use paid build minutes.

@@ -124,6 +124,8 @@ func checkStorage() throws {
         precondition(ok == (status == 200) && code == status && value == body, "\(module).\(method) gave \(code), expected \(status)")
         precondition(engine.responses[token]?.count == 1)
     }
+    expect("linking", "canOpenURL", ["relative"], "", 400)
+    expect("linking", "openSettings", ["extra"], "", 400)
     modules.register("test", "echo") { _, reply in
         reply(true, 200, "first")
         reply(true, 200, "duplicate")

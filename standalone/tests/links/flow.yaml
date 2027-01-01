@@ -1,0 +1,12 @@
+appId: dev.bloodnative.plasma.linkcheck
+---
+- launchApp
+- assertVisible: "Ready"
+- waitForAnimationToEnd
+- tapOn:
+    text: "Invalid link"
+    retryTapIfNoChange: true
+- assertVisible: "Error 400"
+- tapOn: "Check link"
+- assertVisible: "false"
+- tapOn: "App settings"
