@@ -1,0 +1,28 @@
+namespace app
+
+@derive(Eq, std.Json)
+pub struct State { result: str = "Unchanged" }
+
+@derive(Eq)
+pub enum Msg { Confirm, Remove, Keep, Notice }
+
+pub fn on(mut s: State, move msg: Msg, mut cmds: native.Cmds<Msg>) {
+    match msg {
+        .Confirm => cmds.ask_with_scheme("Confirm action", "Choose one", .Dark, [
+            native.Choice<Msg> { label: "Remove", danger: true, msg: .Remove },
+            native.Choice<Msg> { label: "Keep", cancel: true, msg: .Keep },
+        ])
+        .Remove => { s.result = "Removed" }
+        .Keep => { s.result = "Kept" }
+        .Notice => cmds.ask("Information", "No choices", [])
+    }
+}
+
+pub fn draw(s: State, mut v: native.View<Msg>) {
+    let button = native.Style { font_size: 18.0, padding_y: 16.0, color: native.WHITE, background: native.rgb(0x263346) }
+    v.col("page", native.Style { flex: 1.0, justify: .Center, padding_x: 20.0, gap: 18.0, background: native.WHITE }) { v =>
+        v.text("result", s.result, native.Style { font_size: 20.0, color: native.rgb(0x182035) })
+        v.button("confirm", "Ask", .Confirm, button)
+        v.button("notice", "Notice", .Notice, button)
+    }
+}

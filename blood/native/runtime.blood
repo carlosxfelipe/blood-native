@@ -1080,11 +1080,13 @@ priv fn Runtime.answer<S: std.Storable, Msg: std.Clone + std.Storable>(
     for i in 0..r.asks.len() {
         if r.asks[i].token == token {
             let picked = status.to_u64()
-            if picked < r.asks[i].msgs.len() {
-                let msg = r.asks[i].msgs[picked].clone()
+            if !ok || picked >= r.asks[i].msgs.len() {
                 r.asks.retain { a => a.token != token }
-                r.dispatch(move msg, on)
+                return
             }
+            let msg = r.asks[i].msgs[picked].clone()
+            r.asks.retain { a => a.token != token }
+            r.dispatch(move msg, on)
             return
         }
     }
@@ -1283,7 +1285,7 @@ priv fn Runtime.begin_ask<S: std.Storable, Msg: std.Clone + std.Storable>(mut r:
         .Light => "],\"light\"]"
         .Dark => "],\"dark\"]"
     })
-    r.asks.push(Ask<Msg> { token: r.token, msgs: move msgs })
+    if !msgs.is_empty() { r.asks.push(Ask<Msg> { token: r.token, msgs: move msgs }) }
     r.out.word(OP_CALL)
     r.out.word(r.token)
     r.out.str("alert")

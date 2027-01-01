@@ -17,7 +17,11 @@ const ask = (t: TestContext, os: string, labels: string[]) => {
 }
 
 test('a question without choices gets the button of the system', (t) => {
-  for (const os of ['ios', 'android']) assert.equal(ask(t, os, []).buttons, undefined)
+  for (const os of ['ios', 'android']) {
+    const { buttons, answers } = ask(t, os, [])
+    assert.equal(buttons, undefined)
+    assert.deepEqual(answers, [[true, 0, '']])
+  }
 })
 
 test('a choice answers with its number', (t) => {

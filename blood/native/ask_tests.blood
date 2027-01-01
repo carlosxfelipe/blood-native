@@ -1,0 +1,59 @@
+namespace native
+
+@derive(Eq)
+enum PromptMsg { Plain, Themed(ColorScheme), Delete, Cancel, Notice }
+struct PromptState { deleted: bool = false }
+
+priv fn draw_prompt(_: PromptState, mut v: View<PromptMsg>) {
+    v.button("plain", "Plain", .Plain, Style {})
+    v.button("auto", "System", .Themed(.Auto), Style {})
+    v.button("dark", "Dark", .Themed(.Dark), Style {})
+    v.button("light", "Light", .Themed(.Light), Style {})
+    v.button("notice", "Notice", .Notice, Style {})
+}
+
+priv fn on_prompt(mut s: PromptState, move msg: PromptMsg, mut cmds: Cmds<PromptMsg>) {
+    let choices: Vec<Choice<PromptMsg>> = [Choice<PromptMsg> { label: "Delete", danger: true, msg: .Delete }, Choice<PromptMsg> { label: "Keep", cancel: true, msg: .Cancel }]
+    match msg {
+        .Plain => cmds.ask("File", "", move choices)
+        .Themed(scheme) => cmds.ask_with_scheme("File", "", scheme, move choices)
+        .Notice => cmds.ask("Notice", "", [])
+        .Delete => { s.deleted = true }
+        .Cancel => {}
+    }
+}
+
+test "an alert adds a scheme only when asked and keeps choice indices" {
+    let t = Test.open<PromptState, PromptMsg>(PromptState {}, draw_prompt, on_prompt)
+    let prefix = "[\"File\",\"\",[[\"Delete\",\"destructive\"],[\"Keep\",\"cancel\"]]"
+    for key in ["plain", "auto", "dark", "light"] {
+        t.tap(key)
+        let suffix = if key == "plain" || key == "auto" { "]" } else { ",\"$key\"]" }
+        assert t.called("alert", "ask") == "$prefix$suffix"
+        t.reply("alert", 1, "Keep")
+        assert !t.app.state.deleted && t.app.asks.is_empty()
+    }
+    t.tap("dark")
+    t.reply("alert", 0, "Delete")
+    assert t.app.state.deleted
+}
+
+test "dismissing an alert never picks the first choice or leaves a pending answer" {
+    let t = Test.open<PromptState, PromptMsg>(PromptState {}, draw_prompt, on_prompt)
+    t.tap("dark")
+    let token = t.app.asks[0].token
+    t.told(token, false, 0, "")
+    assert !t.app.state.deleted && t.app.asks.is_empty()
+    t.told(token, true, 0, "Delete")
+    assert !t.app.state.deleted
+}
+
+test "rejected and empty alerts release their answers" {
+    let t = Test.open<PromptState, PromptMsg>(PromptState {}, draw_prompt, on_prompt)
+    t.tap("plain")
+    t.reply("alert", 409, "")
+    assert t.app.asks.is_empty()
+    t.tap("notice")
+    t.reply("alert", 0, "OK")
+    assert t.app.asks.is_empty()
+}

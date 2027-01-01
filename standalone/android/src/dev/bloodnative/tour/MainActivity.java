@@ -356,9 +356,16 @@ public final class MainActivity extends Activity {
                     break;
                 case "alert.ask":
                     JSONArray choices = args.optJSONArray(2);
+                    if (choices == null) {
+                        engine.reply(token,false,400,"");
+                        return;
+                    }
                     AlertDialog.Builder builder = new AlertDialog.Builder(this).setTitle(text).setMessage(args.optString(1));
                     int[] buttons = {DialogInterface.BUTTON_POSITIVE,DialogInterface.BUTTON_NEGATIVE,DialogInterface.BUTTON_NEUTRAL};
                     AlertDialog dialog = builder.create();
+                    if (choices.length() == 0) {
+                        dialog.setButton(buttons[0],getString(android.R.string.ok),(d,which)->engine.reply(token,true,0,""));
+                    }
                     for (int i=0;i<Math.min(3,choices.length());i++) {
                         final int index = i;
                         String label = choices.optJSONArray(i).optString(0);
