@@ -14,7 +14,7 @@ Open **Pulse**. Slowly slide up over the drop to open the iris. Slide down to re
 
 The drop takes inspiration from [Blood’s interactive WebAssembly demo](https://blood-lang.org/). Pulse uses 24 native shapes and springs. [Its source](src/pulse.blood) shows how to drive them from a vertical scroll offset.
 
-Open **Places** and tap a drop. The sheet with the opening hours leaves the map in reach: drag it, or tap another drop. Pull the sheet up to cover the map, and down to close it.
+Open **Places** and tap a drop. The sheet with the opening hours leaves the map in reach: drag it, or tap another drop. Pull the sheet up to cover the map. Swipe down or use **Close details** to return to the map.
 
 ## Camera
 

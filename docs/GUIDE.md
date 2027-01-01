@@ -601,6 +601,7 @@ Things that just happen are commands. `on` gives them to `cmds`:
 ```blood
 cmds.haptic(.Success)
 cmds.focus("nav/add/name")
+cmds.select_text("nav/add/name", 0, 3)
 cmds.blur()
 cmds.scroll_to("nav/home/page", 0.0)
 cmds.open_url("https://example.com")
@@ -951,7 +952,9 @@ test "a long press asks before it removes" {
 }
 ```
 
-A command with a wrong path does nothing on the phone. In a test it fails, and the message has the path in it. That goes for `cmds.focus`, `cmds.scroll_to` and `cmds.scroll_to_row`. The path is looked up after drawing, so a field can be new.
+Use `cmds.select_text(path, start, end)` on a focused field. Offsets count UTF-16 units from zero and the end is exclusive. Equal offsets place the cursor. Offsets past the text stop at its end and an offset inside a surrogate pair moves to its start. A new edit cancels a pending selection for the same field. Selecting text does not send another edit.
+
+A command with a wrong path does nothing on the phone. In a test it fails, and the message has the path in it. That goes for `cmds.focus`, `cmds.select_text`, `cmds.scroll_to` and `cmds.scroll_to_row`. The path is looked up after drawing, so a field can be new.
 
 `Test.open_in` takes an `Env`, for dark mode, Android or a small phone.
 

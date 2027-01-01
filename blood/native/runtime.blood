@@ -268,12 +268,13 @@ priv fn Runtime.listen_new<S: std.Storable, Msg: std.Clone + std.Storable>(mut r
         r.listen(E_NATIVE_DISMISS_CANCELLED, "dismissCount")
         if r.env.platform is .Ios {
             r.listen(E_HEADER_HEIGHT_CHANGE, "headerHeight")
-        } else if r.env.platform is .Android {
-            r.detent_event = r.spare.name("topSheetDetentChanged")
-            r.select_detent = r.spare.name("selectDetent")
-            r.send_names()
-            r.listen(r.detent_event, "index isStable")
         }
+    }
+    if fresh & N_HALF_SHEET != 0 {
+        r.detent_event = r.spare.name("topSheetDetentChanged")
+        if r.env.platform is .Android { r.select_detent = r.spare.name("selectDetent") }
+        r.send_names()
+        r.listen(r.detent_event, "index isStable")
     }
 }
 
@@ -771,6 +772,8 @@ priv fn Runtime.changed<S: std.Storable, Msg: std.Clone + std.Storable>(
     let parent = r.view.tree.nodes[i].parent
     if r.view.tree.nodes[i].flags & F_FIELD != 0 {
         let count = if e.n[0] == UNSET { 0 } else { e.n[0].to_u32() }
+        let edited = id
+        r.pending.retain { c => if c is .SelectText { id, .. } { edited != id } else { true } }
         r.view.note_input(id, count, e.text)
         r.ask_view(Probe { id, kind: P_TEXT, trail: r.trail(parent), text: e.text.clone() }, draw, on)
     } else {
@@ -831,6 +834,16 @@ priv fn View.known_input<Msg>(v: View<Msg>, id: Id) -> u64 {
         if v.inputs[i].id == id { return i }
     }
     v.inputs.len()
+}
+
+priv fn text_offset(text: str, offset: u32) -> u32 {
+    let at: u32 = 0
+    for c in text.chars() {
+        let next = at + if c > 0xffff { 2 } else { 1 }
+        if next > offset { break }
+        at = next
+    }
+    at
 }
 
 priv fn Runtime.sync_inputs<S: std.Storable, Msg: std.Clone + std.Storable>(mut r: Runtime<S, Msg>) {
@@ -1126,7 +1139,7 @@ priv fn Runtime.render<S: std.Storable, Msg: std.Clone + std.Storable>(mut r: Ru
     if r.listening & N_FIELD != 0 { r.sync_inputs() }
     if !r.flips.is_empty() { r.sync_switches() }
     if !r.pulls.is_empty() { r.sync_pulls() }
-    if r.listening & N_SCREEN != 0 && r.env.platform is .Android { r.sync_sheets() }
+    if r.listening & N_HALF_SHEET != 0 { r.sync_sheets() }
     let asked = r.measure_rows()
     r.after_commit(asked)
     if r.opening == 0 && r.view.opens_list() { r.opening = r.set_timer(OPENING) }
@@ -1205,6 +1218,15 @@ priv fn Runtime.after_commit<S: std.Storable, Msg: std.Clone + std.Storable>(mut
     for c in move list {
         match move c {
             .Focus { id } => r.command(id, C_FOCUS, "[]")
+            .SelectText { id, start, end } => {
+                let i = r.view.known_input(id)
+                if i < r.view.inputs.len() {
+                    let count = r.view.inputs[i].count
+                    let a = text_offset(r.view.inputs[i].text, start)
+                    let b = if end <= start { a } else { text_offset(r.view.inputs[i].text, end) }
+                    r.command(id, C_SET_TEXT_AND_SELECTION, "[$count,null,$a,$b]")
+                }
+            }
             .Blur => r.command(r.view.focus, C_BLUR, "[]")
             .ScrollTo { id, x, y, animated, row } => r.scroll(Goal { id, row, y, animated }, x, asked)
             .Return { spot } => r.go_back_to(spot, asked)

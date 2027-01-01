@@ -203,7 +203,7 @@ test "a header button and a swipe both close the screen" {
     assert !u.has("nav/top")
 }
 
-test "only Android listens for sheet detent changes" {
+test "only Android listens for modal sheet detent changes" {
     let android = Test.open_in<Nav, NavMsg>(Nav { look: .Sheet, half: true }, Env { platform: .Android }, draw_nav, on_nav)
     assert android.screen.listened.contains("topSheetDetentChanged index isStable")
     let ios = Test.open<Nav, NavMsg>(Nav { look: .Sheet, half: true }, draw_nav, on_nav)

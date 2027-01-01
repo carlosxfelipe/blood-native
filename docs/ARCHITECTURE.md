@@ -34,7 +34,7 @@ A tap sends a message that was already made while drawing. A typed text can't be
 
 ### Fields and switches
 
-Native text fields own their text. Blood counts the field's edits, as React Native does, and sends its own text only when the state holds something else than what was typed. Switches and pull to refresh are set back the same way when `on` refuses a change.
+Native text fields own their text. Blood counts the field's edits, as React Native does, and sends its own text only when the state holds something else than what was typed. A selection carries the edit count and a null text so the field can reject an outdated command without replaying the edit. If two edits arrive in one frame, the second discards the first selection before the render assigns a count. Switches and pull to refresh are set back the same way when `on` refuses a change.
 
 ### Rows of a list
 
@@ -95,6 +95,7 @@ The app says the same thing for both. These differences are handled in Blood, so
 - **Actions that go away.** Android ignores `null` for `accessibilityActions` and would keep offering the old ones. So Blood sends an empty list instead.
 - **Views of other libraries.** Before the host creates one, it asks Expo or React Native if the app has it. A name that is not there fills the screen with an error in development and ends a released Android app, so the host creates an empty view instead and sends `onMissing`. Fabric knows an Expo view as `ViewManagerAdapter_` and its module, and Expo Go on iOS adds the number of the running app. Without that number the check still says yes and Expo Go ends, so the host builds that name itself and refuses one that is written by hand.
 - **Events of other libraries.** Fabric calls the event of `onPress` `topPress` on both systems, whatever the library calls it inside. A view made for the old architecture sends it only if the prop `onPress` is `true`, so `on_event` sets that too.
+- **Half sheets.** Android reports detent changes so a sheet can return to its previous height when the keyboard closes. An iOS nonmodal half sheet also reports them so tests know when a raised sheet covers the page. Only Android receives a command to change height.
 - **`cmds.animate()` and screens.** React Native's layout animation also fades out whatever leaves the tree, and holds it back until it is gone. A sheet that closes in that step would turn blank first and slide away after. So the step tells the host if a screen comes or goes, and the host leaves that part of the animation out.
 - **Leaving the app.** iOS says `inactive` while something lies over the app, such as Control Center, and `background` when the app is out of sight. That includes the notification center, once it covers the screen. Android has no `inactive`. It says `background` as soon as another activity is in front, such as the share sheet, and nothing for the notifications. Blood counts only `background`, and remembers that the app is away. So it subscribes the first time a view asks and stays subscribed.
 - **Saving on the way out.** In the background a `setTimeout` stands still on Android, and iOS may stop the whole app. So the host writes a waiting save when the app changes its state, and a save that comes in the background at once. `write` of `expo-file-system` is asynchronous and would be too late, so the host uses `writeSync`.

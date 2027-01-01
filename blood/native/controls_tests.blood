@@ -1174,3 +1174,54 @@ test "a list can hide its bar and keep the keyboard open without changing other 
         assert t.prop("chat", "keyboardDismissMode") == mode
     }
 }
+
+priv fn on_selected(mut s: Form, move msg: FormMsg, mut cmds: Cmds<FormMsg>) {
+    if msg is .Typed(t) {
+        s.name = t.clone()
+        s.open += 1
+        if s.open == 1 { cmds.select_text("name", 1, 3) }
+        if s.open == 2 { cmds.select_text("name", 4, 4) }
+        if s.open == 3 { cmds.select_text("name", 2, 99) }
+    }
+}
+
+test "a selection or caret answers only its own edit and uses native UTF-16 offsets" {
+    for platform in [Platform.Ios, Platform.Android, Platform.Web] {
+        let t = Test.open_in<Form, FormMsg>(Form {}, Env { platform }, draw_selected, on_selected)
+        t.type_text("name", "bload")
+        t.type_text("name", "blooad")
+        t.type_text("name", "b🩸d")
+        assert t.screen.commands.len() == 3
+        assert t.screen.commands[0].ends_with("setTextAndSelection [1,null,1,3]")
+        assert t.screen.commands[1].ends_with("setTextAndSelection [2,null,4,4]")
+        assert t.screen.commands[2].ends_with("setTextAndSelection [3,null,1,4]")
+        assert t.app.state.open == 3
+        assert t.prop("name", "mostRecentEventCount") == if platform is .Android { "3.0" } else { "0.0" }
+    }
+}
+
+priv fn draw_selected(s: Form, mut v: View<FormMsg>) {
+    v.field("name", s.name, Field {}, Style {}) { move t => .Typed(move t) }
+}
+
+test "a second edit in one frame drops the selection from the first" {
+    for platform in [Platform.Ios, Platform.Android, Platform.Web] {
+        let t = Test.open_in<Form, FormMsg>(Form {}, Env { platform }, draw_selected, on_selected)
+        let w = Wire {}
+        for count in 1..3 {
+            w.word(EV_NATIVE)
+            w.word(E_CHANGE)
+            w.word(t.slot("name"))
+            w.word(3)
+            w.word(1)
+            w.num(count.to_f32())
+            w.word(0)
+            w.word(2)
+            w.str(if count == 1 { "bload" } else { "blooad" })
+        }
+        t.feed(w)
+        assert t.app.state.name == "blooad"
+        assert t.screen.commands.len() == 1
+        assert t.screen.commands[0].ends_with("setTextAndSelection [2,null,4,4]")
+    }
+}

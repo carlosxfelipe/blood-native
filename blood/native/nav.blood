@@ -101,7 +101,10 @@ pub fn View.screen<Msg>(mut v: View<Msg>, key: str, s: Screen, body: |mut View<M
     let i = v.begin(key, V_SCREEN, Style { background: if android && sheet { CLEAR } else { fill }, ..FILL })
     v.tree.nodes[i.to_u64()].flags |= F_SCREEN
     v.needs |= N_SCREEN
-    if android && sheet && s.half { v.tree.nodes[i.to_u64()].flags |= F_HALF_SHEET }
+    if sheet && s.half && (android || s.nonmodal && v.env.platform is .Ios) {
+        v.needs |= N_HALF_SHEET
+        v.tree.nodes[i.to_u64()].flags |= F_HALF_SHEET
+    }
     v.screen_props(i)
     v.set_name(i, K_STACK_PRESENTATION, match s.presentation {
         .Push => S_PUSH
