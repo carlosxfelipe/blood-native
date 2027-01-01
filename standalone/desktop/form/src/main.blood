@@ -5,6 +5,7 @@ pub struct State {
     name: str = ""
     quiet: bool = false
     choosing: str = ""
+    can_reveal: bool = false
     result: str = "No path selected"
 }
 
@@ -19,19 +20,22 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: native.Cmds<Msg>) {
         .Choose(method) => {
             if method == "dropFiles" { s.result = "Drop files anywhere in this window" }
             if method.is_empty() { s.result = "Canceled" }
+            s.can_reveal = false
             s.choosing = move method
         }
         .Chosen(ok, path) => {
+            s.can_reveal = ok && !path.is_empty() && (s.choosing == "openFile" || s.choosing == "revealFile")
             s.choosing = ""
             s.result = if !ok { "Dialog unavailable" } else if path.is_empty() { "Canceled" } else { move path }
         }
-        .Reset => { s.name = ""; s.quiet = false; s.choosing = ""; s.result = "No path selected"; cmds.focus("screen/name") }
+        .Reset => { s.can_reveal = false; s.name = ""; s.quiet = false; s.choosing = ""; s.result = "No path selected"; cmds.focus("screen/name") }
     }
 }
 
 pub fn draw(s: State, mut v: native.View<Msg>) {
     if !s.choosing.is_empty() {
-        v.call("path", "desktop", s.choosing, "[]") { move reply => .Chosen(reply.ok, reply.body.clone()) }
+        let args = if s.choosing == "revealFile" { "[${std.json.encode(s.result)}]" } else { "[]" }
+        v.call("path", "desktop", s.choosing, args) { move reply => .Chosen(reply.ok, reply.body.clone()) }
     }
     v.col("screen", native.Style { flex: 1.0, padding_x: 48.0, justify: .Center, gap: 18.0 }) { v =>
         v.text("title", if s.name == "" { "Welcome" } else { "Welcome, ${s.name}" }, native.Style { font_size: 32.0, weight: .Bold })
@@ -53,7 +57,12 @@ pub fn draw(s: State, mut v: native.View<Msg>) {
                 v.button("drop", "Drop files", .Choose("dropFiles"), native.Style {})
             }
         }
-        v.text("selection", s.result, native.Style {})
+        v.row("selection", native.Style { gap: 8.0 }) { v =>
+            if s.can_reveal {
+                v.button("reveal", "Show in folder", .Choose("revealFile"), native.Style {})
+            }
+            v.text("path", s.result, native.Style {})
+        }
         v.button("reset", "Reset", .Reset, native.Style { background: native.rgb(0xC4122F), color: native.WHITE, padding_y: 12.0, radius: 10.0 })
     }
 }

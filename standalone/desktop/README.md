@@ -37,6 +37,18 @@ if s.choosing {
 
 Use `openFile` for an existing file, `saveFile` for a destination or `chooseFolder` for a directory. Each takes an empty argument array. A successful reply contains the selected path as plain text, or an empty string on cancellation. No file is read or written by these calls. Leaving the view discards its reply even if the system sheet is already open.
 
+## Show a file in its folder
+
+In Form, choose **Open file**, then **Show in folder**. To request this from Blood, pass one absolute path in a JSON array. Encode the path so quotes and backslashes survive.
+
+```blood
+if s.choosing == "revealFile" {
+    v.call("path", "desktop", "revealFile", "[${std.json.encode(s.result)}]") { move reply => .Chosen(reply.ok, reply.body.clone()) }
+}
+```
+
+The host asks Finder, Explorer or a Linux file manager to select an existing file. Linux needs `gdbus` and a session service implementing `org.freedesktop.FileManager1.ShowItems`. Success returns the path when the request succeeds. It does not confirm that the window became visible. Missing files, folders, relative paths, URLs and network share names return 400. An unavailable file manager returns 503. Canceling the call discards the reply but cannot close a window the system has opened.
+
 ## Accept a file drop
 
 Install `tkinterdnd2==0.7.0` in the Python environment that runs or packages the app. It is included in `requirements.txt`. In Form, choose **Drop files** and drag one or more files onto the window. **Cancel drop** stops listening. The picker still works without this optional extension.
