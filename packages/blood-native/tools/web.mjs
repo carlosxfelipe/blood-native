@@ -24,7 +24,7 @@ function describe(project) {
   return { name: readFileSync(join(project.root, 'plasma.name'), 'utf8').trim() }
 }
 
-function inside(root, target) {
+export function inside(root, target) {
   if (typeof target !== 'string' || isAbsolute(target)) return null
   try {
     const base = realpathSync(root)

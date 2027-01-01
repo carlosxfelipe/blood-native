@@ -1,13 +1,13 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join, relative, sep } from 'node:path'
 import { bloodFiles, webAssetFiles } from './project.mjs'
-import { tabIcon } from './web.mjs'
+import { inside, tabIcon } from './web.mjs'
 
 const LIMIT = 30_000_000
 const ASSET_PART = /^[\p{L}\p{M}\p{N}_ @()+-][\p{L}\p{M}\p{N}_ .@()+-]*$/u
 
 function validName(name) {
-  if (name === 'index.js' || name === 'launcher.png') return true
+  if (name === 'index.js' || /^launcher\.(png|jpe?g)$/.test(name)) return true
   if (/^src\/([\w-]+\/)*[\w-]+\.blood$/i.test(name)) return true
   return /^assets\/.+\.(png|jpe?g|webp|gif)$/i.test(name) && name.split('/').every((part) => ASSET_PART.test(part))
 }
@@ -23,12 +23,19 @@ export function packSource(project) {
   for (const path of bloodFiles(app)) add(`src/${relative(app, path).split(sep).join('/')}`, path)
   for (const name of webAssetFiles(project)) add(`assets/${name}`, join(root, 'assets', name))
   const icon = tabIcon(project)
-  if (icon?.file === 'icon.png') {
-    const name = files['assets/icon.png'] === undefined ? 'assets/icon.png' : 'launcher.png'
+  if (icon) {
+    const ext = icon.file.slice(4).toLowerCase()
+    const name = ext === '.png' && files['assets/icon.png'] === undefined ? 'assets/icon.png' : 'launcher' + ext
     files[name] = icon.bytes.toString('base64')
   }
-  const main = join(root, manifest.main ?? 'index.js')
-  if (existsSync(main)) add('index.js', main)
+  const main = inside(root, manifest.main ?? 'index.js')
+  if (main) {
+    const entry = readFileSync(main, 'utf8')
+    if (/\b(?:from|import|require)\s*(?:\(\s*)?['"`]\.{1,2}\//.test(entry)) {
+      throw new Error('Bundle local imports into a single JavaScript entry before using --copy.')
+    }
+    files['index.js'] = Buffer.from(entry).toString('base64')
+  }
   for (const name of Object.keys(files)) {
     if (!validName(name)) throw new Error(`Rename ${name} before sharing a copy.`)
   }
@@ -76,11 +83,12 @@ export function unpackSource(folder, { files, dependencies }, say) {
     mkdirSync(dirname(path), { recursive: true })
     writeFileSync(path, Buffer.from(data, 'base64'))
   }
-  if (files['launcher.png']) {
+  const launcher = Object.keys(files).find(name => name.startsWith('launcher.'))
+  if (launcher) {
     const config = join(folder, 'app.json')
     const app = readJson(config)
-    app.expo.icon = './launcher.png'
-    if (app.expo.ios) app.expo.ios.icon = './launcher.png'
+    app.expo.icon = './' + launcher
+    if (app.expo.ios) app.expo.ios.icon = './' + launcher
     writeFileSync(config, `${JSON.stringify(app, null, 2)}\n`)
   }
   const path = join(folder, 'package.json')

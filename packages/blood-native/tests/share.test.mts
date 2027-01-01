@@ -192,3 +192,24 @@ test('only a missing site permits first publication', async (t) => {
     await assert.rejects(share(openProject(root), { url, publish: true }, () => {}), /already|Cannot confirm/)
   }
 })
+
+test('copy rejects a non-local HTTP target and incomplete JavaScript entries', async (t) => {
+  const root = app(t)
+  await assert.rejects(writeShare(openProject(root), scratch(t), { address: 'http://example.com/', copy: true }), /https/)
+  writeFileSync(join(root, 'package.json'), '{"main":"index.js"}')
+  for (const code of ["import './local.js'", "export { x } from '../part.js'", "require('./part')", "import('./part.js')"]) {
+    writeFileSync(join(root, 'index.js'), code)
+    assert.throws(() => packSource(openProject(root)), /single JavaScript/)
+  }
+})
+
+test('a JPEG launcher follows the copy', async (t) => {
+  const root = app(t)
+  writeFileSync(join(root, 'app.json'), JSON.stringify({ expo: { icon: './assets/photo.JPEG' } }))
+  writeFileSync(join(root, 'assets/photo.JPEG'), 'jpeg')
+  const source = await fetchSource(await serve(t, packSource(openProject(root))))
+  const folder = join(scratch(t), 'jpeg')
+  createApp(folder, { install: false, say: () => {}, source })
+  const icon = JSON.parse(readFileSync(join(folder, 'app.json'), 'utf8')).expo.icon
+  assert.equal(readFileSync(join(folder, icon), 'utf8'), 'jpeg')
+})

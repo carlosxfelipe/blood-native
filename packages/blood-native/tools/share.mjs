@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url'
 import { execFileSync } from 'node:child_process'
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, extname, join } from 'node:path'
 import { packSource } from './source.mjs'
@@ -58,6 +58,9 @@ export async function writeShare(project, out, { address, picture = '', copy = f
   }
   if (copy && !/^https?:\/\/[a-zA-Z0-9.:-]+\/[a-zA-Z0-9._~/-]*$/.test(address)) {
     throw new Error('Use a simple site address with letters, numbers, dots, dashes or underscores for --copy.')
+  }
+  if (copy && !address.startsWith('https:') && !['localhost', '127.0.0.1'].includes(new URL(address).hostname)) {
+    throw new Error('Use https:// for a copy outside localhost.')
   }
   await exportWeb(project, out)
   const { name, slug, description } = readConfig(project)
@@ -170,7 +173,15 @@ export async function share(project, { out = '', url = '', picture = '', copy = 
       say('\nNothing was sent. Repeat with --publish to publish these files.')
       return false
     }
-    for (const name of there) if (mine.includes(name)) rmSync(join(branch, name), { force: true })
+    for (const name of there) {
+      if (!mine.includes(name)) continue
+      const path = join(branch, name)
+      rmSync(path, { force: true })
+      for (let dir = dirname(path); dir !== branch; dir = dirname(dir)) {
+        if (readdirSync(dir).length) break
+        rmdirSync(dir)
+      }
+    }
     for (const name of files) {
       const target = join(branch, name)
       mkdirSync(dirname(target), { recursive: true })
