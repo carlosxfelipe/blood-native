@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync, statSync } from 'node:fs'
+import { cpSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync, statSync } from 'node:fs'
 import { once } from 'node:events'
 import { tmpdir } from 'node:os'
 import type { AddressInfo } from 'node:net'
@@ -135,4 +135,52 @@ test('a literal backslash does not create a missing subfolder in the preview', {
   writeFileSync(join(root, 'assets', 'a\\b.png'), 'picture')
   writeFileSync(join(root, 'assets', 'c.png'), 'picture')
   assert.deepEqual(webAssetFiles({ root }), ['c.png'])
+})
+
+test('directories and symlinks escaping assets are excluded from the asset inventory', { skip: process.platform === 'win32' }, (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'blood-picture-escape-'))
+  const outside = mkdtempSync(join(tmpdir(), 'blood-picture-outside-'))
+  t.after(() => {
+    rmSync(root, { recursive: true, force: true })
+    rmSync(outside, { recursive: true, force: true })
+  })
+  mkdirSync(join(root, 'assets', 'folder.png'), { recursive: true })
+  writeFileSync(join(outside, 'secret.png'), 'secret')
+  symlinkSync(join(outside, 'secret.png'), join(root, 'assets', 'escape.png'))
+  writeFileSync(join(root, 'assets', 'ok.png'), 'ok')
+  assert.deepEqual(assetFiles({ root }), ['ok.png'])
+  assert.deepEqual(webAssetFiles({ root }), ['ok.png'])
+})
+
+test('the web server rejects malformed asset encoding and out-of-root main modules', { timeout: 30000 }, async (t) => {
+  const outside = mkdtempSync(join(tmpdir(), 'blood-web-outside-'))
+  const root = mkdtempSync(join(tmpdir(), 'blood-web-hardening-'))
+  cpSync(join(repository, 'examples/counter/src'), join(root, 'src'), { recursive: true })
+  writeFileSync(join(outside, 'secret.js'), 'export const leaked = true\n')
+  writeFileSync(join(root, 'package.json'), JSON.stringify({ name: 'hardening', main: '../' + outside.split('/').at(-1) + '/secret.js' }))
+  writeFileSync(join(root, 'build'), "require('node:fs').writeFileSync(process.argv.at(-1), 'compiled')")
+  for (const name of ['BLOOD', 'BLOOD_CC', 'BLOOD_WASM_LD']) {
+    const before = process.env[name]
+    process.env[name] = process.execPath
+    t.after(() => {
+      if (before === undefined) delete process.env[name]
+      else process.env[name] = before
+    })
+  }
+  const server = await serveWeb(openProject(root), 0, () => {})
+  t.after(async () => {
+    server.closeAllConnections()
+    server.close()
+    await once(server, 'close')
+    rmSync(root, { recursive: true, force: true })
+    rmSync(outside, { recursive: true, force: true })
+  })
+  const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
+  const bad = await fetch(url + '/assets/%E0%A4%A')
+  assert.equal(bad.status, 400)
+  const index = await fetch(url + '/index.js')
+  assert.equal(index.status, 200)
+  assert.equal(await index.text(), '')
+  const home = await fetch(url + '/')
+  assert.equal(home.status, 200)
 })
